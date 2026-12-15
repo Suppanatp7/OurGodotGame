@@ -4,8 +4,10 @@ const GAME_OVER_SCENE := "res://InGame/game_over_scene.tscn"
 const TIME_OUT_SCENE := "res://InGame/time_out_scene.tscn"
 const FONT := preload("res://sprite/font/VCR_OSD_MONO_1.001.ttf")
 
-const MASK_NORMAL := 5  # world + enemy
-const MASK_DASH := 1    # world only: dash through enemies, not walls
+# The player only collides with the world. Enemies overlap instead of pinning you;
+# contact damage + knockback come from their hitboxes.
+const MASK_NORMAL := 1
+const MASK_DASH := 1
 
 @onready var timeToLive: Timer = $HUD/TimeLabel/GameTimer
 @onready var label: Label = $HUD/TimeLabel
@@ -15,6 +17,7 @@ const MASK_DASH := 1    # world only: dash through enemies, not walls
 @export var healthMax: float = 500
 @export var shoot_cooldown: float = 0.35  # min time between M1 shots (was 0.1 = boss melted too fast)
 @export var fire_skill_cooldown: float = 20.0
+@export var hurt_iframes: float = 0.5  # invulnerable briefly after taking a hit
 
 @export_group("Dash")
 @export var dash_speed: float = 2600.0
@@ -50,6 +53,7 @@ var _dash_time_left := 0.0
 var _iframes_left := 0.0
 var _afterimage_timer := 0.0
 var _sprite_base_scale := Vector2.ONE
+var _knockback := Vector2.ZERO
 var _dash_sound: AudioStreamPlayer
 var can_dash: bool:
 	get:
@@ -110,7 +114,8 @@ func _physics_process(delta):
 	if direction.length() > 1:
 		direction = direction.normalized()
 
-	velocity = direction * speed
+	velocity = direction * speed + _knockback
+	_knockback = _knockback.move_toward(Vector2.ZERO, 6000.0 * delta)
 	move_and_slide()
 
 	# Animation ตามการเดิน
@@ -227,11 +232,17 @@ func take_damage(damage):
 	if not is_alive or invulnerable:
 		return
 	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
+	_iframes_left = maxf(_iframes_left, hurt_iframes)
 	Fx.flash(player, Fx.COLOR_PLAYER_HIT, 0.25)
 	Fx.damage_number(get_parent(), global_position, damage, Fx.COLOR_PLAYER_HIT)
 	Fx.shake(get_tree(), 0.45)
 	if currentHealth <= 0.0:
 		die()
+
+## Pushes the player away (decays over ~0.2 s). Ignored while dashing.
+func apply_knockback(impulse: Vector2) -> void:
+	if not is_dashing:
+		_knockback = impulse
 
 ## Called by Pickup. Returns false if the pickup should stay on the ground.
 func apply_pickup(kind: int) -> bool:

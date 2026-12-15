@@ -44,7 +44,7 @@ radius = 45.0
 
 [node name="Bullet" type="Area2D" unique_id=636622363 groups=["bullet"]]
 collision_layer = 8
-collision_mask = 21
+collision_mask = 5
 position = Vector2(-7, -14)
 script = ExtResource("1_gx6g4")
 

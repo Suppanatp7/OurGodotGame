@@ -1,6 +1,7 @@
 extends Area2D
 
-## Player bullet. Layer "player_bullet"; mask: world, enemy, enemy_bullet.
+## Player bullet. Layer "player_bullet"; mask: world, enemy.
+## Passes through enemy bullets (only the fire skill burns those).
 
 @export var speed: float = 1000.0
 @export var lifetime: float = 2.0  # ตั้งเวลาให้กระสุนหายอัตโนมัติ
@@ -13,7 +14,6 @@ var _spent := false  # so one bullet can't hit two things in the same frame
 
 func _ready():
 	body_entered.connect(_on_body_entered)
-	area_entered.connect(_on_area_entered)
 	get_tree().create_timer(lifetime, false).timeout.connect(queue_free)
 
 func _process(delta):
@@ -27,14 +27,6 @@ func _on_body_entered(body):
 			body.take_damage(bullet_damage)
 		_despawn()
 	elif body is StaticBody2D:  # walls
-		_despawn()
-
-# Player bullets cancel boss bullets.
-func _on_area_entered(area):
-	if _spent:
-		return
-	if area.is_in_group("BossBullet"):
-		area.queue_free()
 		_despawn()
 
 func _despawn():

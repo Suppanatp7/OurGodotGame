@@ -1,7 +1,8 @@
 class_name FireSkill extends Area2D
 
-## One flame of the fire skill. Damages every enemy standing in it every damage_freq seconds.
-## Layer: none; mask: enemy.
+## One flame of the fire skill. Damages every enemy standing in it every damage_freq seconds,
+## and burns away enemy bullets that touch it (a defensive panic button).
+## Layer: none; mask: enemy, enemy_bullet.
 
 const DIRECTIONS := [
 	Vector2(0, -1),   # Up
@@ -37,6 +38,7 @@ static func spawn_ring(scene: PackedScene, origin: Vector2, parent: Node, spacin
 func _ready():
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	area_entered.connect(_on_area_entered)
 	sprite.play("fire")
 
 	# ตั้ง Timer ให้ลบ skill อัตโนมัติ
@@ -53,6 +55,12 @@ func _on_body_entered(body):
 		targets.append(body)
 		if damage_timer.is_stopped():
 			damage_timer.start()
+
+# Burn enemy bullets.
+func _on_area_entered(area):
+	if area.is_in_group("BossBullet") and not area.is_queued_for_deletion():
+		Fx.burst(get_parent(), area.global_position, Color(1.0, 0.55, 0.15), 8, 200.0, 0.3)
+		area.queue_free()
 
 func _on_damage_timer_timeout():
 	for target in targets.duplicate():

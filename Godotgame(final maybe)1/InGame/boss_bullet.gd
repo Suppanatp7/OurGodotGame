@@ -1,7 +1,7 @@
 extends Area2D
 
 ## Boss bullet. Layer "enemy_bullet"; mask: world, player.
-## Cancelling against player bullets is handled in bullet.gd.
+## The fire skill's flames burn these (see fire_skill.gd); player bullets pass through.
 
 @export var speed: float = 1000.0
 @export var lifetime: float = 2.0

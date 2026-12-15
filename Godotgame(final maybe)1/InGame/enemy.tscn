@@ -117,7 +117,7 @@ radius = 85.4139
 
 [node name="Enemy" type="CharacterBody2D" unique_id=446749009 groups=["enemy"]]
 collision_layer = 4
-collision_mask = 7
+collision_mask = 5
 position = Vector2(438, 324)
 scale = Vector2(0.750115, 0.750115)
 script = ExtResource("1_fgjn0")

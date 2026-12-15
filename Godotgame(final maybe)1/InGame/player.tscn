@@ -362,7 +362,7 @@ font_size = 60
 
 [node name="player" type="CharacterBody2D" unique_id=1751699712 groups=["player"]]
 collision_layer = 2
-collision_mask = 5
+collision_mask = 1
 position = Vector2(0, 1)
 script = ExtResource("1_ih57p")
 
@@ -381,6 +381,7 @@ limit_smoothed = true
 script = ExtResource("14_shake")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1900000001]
+layer = 2
 
 [node name="DashIcon" type="Control" parent="HUD" unique_id=1900000003]
 layout_mode = 3
