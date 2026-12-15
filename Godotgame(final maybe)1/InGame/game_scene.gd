@@ -36,6 +36,7 @@ var _hud: WaveHud
 @onready var map: DungeonMap = $DungeonMap
 
 func _ready():
+	GameStats.start_run(WAVES.size() - 1)
 	add_child(PauseMenu.new())
 	_hud = WaveHud.new()
 	add_child(_hud)
@@ -155,14 +156,29 @@ func on_boss_died():
 	end_game(CLEAR_SCENE, clear_delay)
 
 # ---------------------------------------------------------------- outcome
+func _record_result(scene_path: String) -> void:
+	var result := "clear"
+	if scene_path.contains("game_over"):
+		result = "game_over"
+	elif scene_path.contains("time_out"):
+		result = "time_out"
+	var player := get_tree().get_first_node_in_group("player")
+	var seconds_left := 0.0
+	var hp := 0.0
+	if player:
+		seconds_left = player.timeToLive.time_left if result != "time_out" else 0.0
+		hp = player.currentHealth
+	GameStats.finish_run(result, seconds_left, hp, current_wave)
+
 func end_game(scene_path: String, delay: float = 0.0, freeze: bool = false) -> void:
 	if game_ended:
 		return
 	game_ended = true
+	_record_result(scene_path)
 	get_tree().call_group("player", "on_round_ended")
 	if freeze:
 		get_tree().paused = true
 	if delay > 0.0:
 		await get_tree().create_timer(delay).timeout  # runs even while paused
 	get_tree().paused = false
-	get_tree().change_scene_to_file(scene_path)
+	Transition.change_scene(scene_path)

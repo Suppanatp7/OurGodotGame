@@ -11,7 +11,6 @@ const MAIN_MENU := "res://InGame/main_menu.tscn"
 var is_open := false
 var _root: Control
 var _resume_button: Button
-var _volume: HSlider
 var _click: AudioStreamPlayer
 var _leaving := false
 
@@ -51,23 +50,8 @@ func _build():
 	_resume_button = _add_button(box, "RESUME", close)
 	_add_button(box, "RESTART", _on_restart)
 
-	var volume_row := HBoxContainer.new()
-	volume_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	volume_row.add_theme_constant_override("separation", 30)
-	box.add_child(volume_row)
-	var volume_label := Label.new()
-	volume_label.text = "VOLUME"
-	volume_label.add_theme_font_override("font", FONT)
-	volume_label.add_theme_font_size_override("font_size", 50)
-	volume_row.add_child(volume_label)
-	_volume = HSlider.new()
-	_volume.min_value = 0.0
-	_volume.max_value = 1.0
-	_volume.step = 0.05
-	_volume.custom_minimum_size = Vector2(450, 60)
-	_volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_volume.value_changed.connect(func(v: float): AudioServer.set_bus_volume_db(0, linear_to_db(v)))
-	volume_row.add_child(_volume)
+	box.add_child(GameStats.make_volume_row("Music", "MUSIC", 50, 450))
+	box.add_child(GameStats.make_volume_row("SFX", "SFX", 50, 450))
 
 	_add_button(box, "QUIT TO MENU", _on_quit)
 
@@ -113,7 +97,6 @@ func open():
 		return
 	is_open = true
 	get_tree().paused = true
-	_volume.set_value_no_signal(db_to_linear(AudioServer.get_bus_volume_db(0)))
 	_root.show()
 	Fx.set_crosshair(false)
 	_resume_button.grab_focus()
@@ -139,4 +122,4 @@ func _leave(scene_path: String) -> void:
 	_click.play()
 	await get_tree().create_timer(0.3).timeout
 	get_tree().paused = false
-	get_tree().change_scene_to_file(scene_path)
+	Transition.change_scene(scene_path)

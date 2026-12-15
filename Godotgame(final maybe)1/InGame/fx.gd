@@ -49,6 +49,47 @@ static func float_text(world: Node, global_pos: Vector2, text: String, color: Co
 	tween.tween_property(label, "modulate:a", 0.0, 0.45).set_delay(0.3)
 	tween.chain().tween_callback(label.queue_free)
 
+static var _ring_tex: GradientTexture2D
+static var _add_mat: CanvasItemMaterial
+
+static func _ring_texture() -> GradientTexture2D:
+	if _ring_tex:
+		return _ring_tex
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.5, 0.78, 1.0])
+	gradient.colors = PackedColorArray([Color(1, 1, 1, 0.25), Color(1, 1, 1, 0.0), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.0)])
+	_ring_tex = GradientTexture2D.new()
+	_ring_tex.gradient = gradient
+	_ring_tex.fill = GradientTexture2D.FILL_RADIAL
+	_ring_tex.fill_from = Vector2(0.5, 0.5)
+	_ring_tex.fill_to = Vector2(0.5, 0.0)
+	_ring_tex.width = 64
+	_ring_tex.height = 64
+	return _ring_tex
+
+## Hit / expire effect: an expanding, fading glow ring plus a few sparks.
+## size ~1.0 for a bullet hit; sparks = 0 for a quiet puff.
+static func impact(world: Node, global_pos: Vector2, color: Color, size: float = 1.0, sparks: int = 8) -> void:
+	if not is_instance_valid(world) or not world.is_inside_tree():
+		return
+	if _add_mat == null:
+		_add_mat = CanvasItemMaterial.new()
+		_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var ring := Sprite2D.new()
+	ring.texture = _ring_texture()
+	ring.material = _add_mat
+	ring.modulate = color
+	ring.scale = Vector2.ONE * 0.5 * size
+	ring.z_index = 40
+	world.add_child(ring)
+	ring.global_position = global_pos
+	var tween := ring.create_tween().set_parallel(true)
+	tween.tween_property(ring, "scale", Vector2.ONE * 2.2 * size, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(ring, "modulate:a", 0.0, 0.25)
+	tween.chain().tween_callback(ring.queue_free)
+	if sparks > 0:
+		burst(world, global_pos, color.lightened(0.3), sparks, 260.0 * size, 0.3)
+
 ## One-shot particle burst (dust, sparkles). Plain squares, no texture needed.
 static func burst(world: Node, global_pos: Vector2, color: Color, amount: int = 16, speed: float = 320.0, life: float = 0.5) -> void:
 	if not is_instance_valid(world) or not world.is_inside_tree():

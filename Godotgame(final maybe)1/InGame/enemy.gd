@@ -165,6 +165,7 @@ func die():
 		hitbox.set_deferred("monitoring", false)
 	sprite.play("enemydied")
 	Fx.shake(get_tree(), 0.2)
+	GameStats.kills += 1
 	var game = get_parent()
 	if game is Node2D and randf() < drop_chance:
 		Pickup.spawn(game, global_position, Pickup.random_kind())

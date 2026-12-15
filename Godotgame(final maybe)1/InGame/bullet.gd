@@ -2,6 +2,9 @@ extends Area2D
 
 ## Player bullet. Layer "player_bullet"; mask: world, enemy.
 ## Passes through enemy bullets (only the fire skill burns those).
+## Never just vanishes: hits play an impact, and at the end of its life it fizzles out.
+
+const IMPACT_COLOR := Color(0.55, 0.85, 1.0)
 
 @export var speed: float = 1000.0
 @export var lifetime: float = 2.0  # ตั้งเวลาให้กระสุนหายอัตโนมัติ
@@ -14,7 +17,7 @@ var _spent := false  # so one bullet can't hit two things in the same frame
 
 func _ready():
 	body_entered.connect(_on_body_entered)
-	get_tree().create_timer(lifetime, false).timeout.connect(queue_free)
+	get_tree().create_timer(lifetime, false).timeout.connect(_expire)
 
 func _process(delta):
 	position += direction * speed * delta
@@ -25,10 +28,31 @@ func _on_body_entered(body):
 	if body.is_in_group("enemy"):
 		if body.has_method("take_damage"):
 			body.take_damage(bullet_damage)
-		_despawn()
-	elif body is StaticBody2D:  # walls
-		_despawn()
+		_despawn(Color(1.0, 0.95, 0.7), 1.0)
+	elif body is StaticBody2D:  # walls, pillars
+		_despawn(IMPACT_COLOR, 1.1)
 
-func _despawn():
+## Hit something: impact ring + sparks, bullet pops.
+func _despawn(color: Color, size: float) -> void:
+	if _spent:
+		return
 	_spent = true
-	queue_free()
+	set_process(false)
+	set_deferred("monitoring", false)
+	Fx.impact(get_parent(), global_position, color, size)
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(self, "scale", scale * 1.5, 0.08)
+	tween.tween_property(self, "modulate:a", 0.0, 0.08)
+	tween.chain().tween_callback(queue_free)
+
+## Lifetime over: shrink and fade with a small puff.
+func _expire() -> void:
+	if _spent:
+		return
+	_spent = true
+	set_deferred("monitoring", false)
+	Fx.impact(get_parent(), global_position, IMPACT_COLOR, 0.5, 0)
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(self, "scale", scale * 0.2, 0.2)
+	tween.tween_property(self, "modulate:a", 0.0, 0.2)
+	tween.chain().tween_callback(queue_free)

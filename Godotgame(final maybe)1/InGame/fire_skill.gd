@@ -41,8 +41,11 @@ func _ready():
 	area_entered.connect(_on_area_entered)
 	sprite.play("fire")
 
-	# ตั้ง Timer ให้ลบ skill อัตโนมัติ
-	get_tree().create_timer(lifetime, false).timeout.connect(queue_free)
+	# Pop in, then fade out at the end of the lifetime (ตั้ง Timer ให้ลบ skill อัตโนมัติ)
+	var base_scale := scale
+	scale = base_scale * 0.4
+	create_tween().tween_property(self, "scale", base_scale, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	get_tree().create_timer(maxf(lifetime - 0.35, 0.05), false).timeout.connect(_fade_out)
 
 	damage_timer = Timer.new()
 	damage_timer.wait_time = damage_freq
@@ -58,9 +61,16 @@ func _on_body_entered(body):
 
 # Burn enemy bullets.
 func _on_area_entered(area):
-	if area.is_in_group("BossBullet") and not area.is_queued_for_deletion():
-		Fx.burst(get_parent(), area.global_position, Color(1.0, 0.55, 0.15), 8, 200.0, 0.3)
-		area.queue_free()
+	if area.is_in_group("BossBullet") and area.has_method("burn"):
+		area.burn()
+
+func _fade_out() -> void:
+	set_deferred("monitoring", false)
+	damage_timer.stop()
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(self, "modulate:a", 0.0, 0.35)
+	tween.tween_property(self, "scale", scale * 1.15, 0.35)
+	tween.chain().tween_callback(queue_free)
 
 func _on_damage_timer_timeout():
 	for target in targets.duplicate():

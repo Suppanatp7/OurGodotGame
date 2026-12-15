@@ -228,6 +228,8 @@ func die():
 		return
 	is_dead = true
 	_steps.clear()
+	GameStats.kills += 1
+	GameStats.boss_killed = true
 	Fx.shake(get_tree(), 0.9)
 	Fx.burst(get_parent(), global_position, Color(1, 0.85, 0.2), 40, 600.0, 0.8)
 	var game = get_parent()

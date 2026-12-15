@@ -17,6 +17,11 @@ func _ready():
 	tween.tween_property(back_menu_button, "modulate:a", 1.0, 1.0).set_trans(Tween.TRANS_LINEAR).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(retry_button, "modulate:a", 1.0, 1.0)
 
+	var summary := GameStats.add_summary_label(self, 640)
+	if summary:
+		summary.modulate.a = 0.0
+		tween.tween_property(summary, "modulate:a", 1.0, 0.8)
+
 	back_menu_button.pressed.connect(_on_backmenu_pressed)
 	back_menu_button.mouse_entered.connect(_on_button_hover.bind(back_menu_button, 1.1))
 	back_menu_button.mouse_exited.connect(_on_button_hover.bind(back_menu_button, 1.0))
@@ -35,8 +40,8 @@ func _make_retry_button(label: String) -> Button:
 
 func _on_retry_pressed():
 	button_click_sound.play()
-	await get_tree().create_timer(0.4).timeout
-	get_tree().change_scene_to_file("res://InGame/GameScene.tscn")
+	await get_tree().create_timer(0.25).timeout
+	Transition.change_scene("res://InGame/GameScene.tscn")
 
 func _on_button_hover(button, scale_factor):
 	button.pivot_offset = button.size / 2  # grow from the centre, not the top-left corner
@@ -45,5 +50,5 @@ func _on_button_hover(button, scale_factor):
 
 func _on_backmenu_pressed():
 	button_click_sound.play()
-	await get_tree().create_timer(0.4).timeout
-	get_tree().change_scene_to_file("res://InGame/main_menu.tscn")
+	await get_tree().create_timer(0.25).timeout
+	Transition.change_scene("res://InGame/main_menu.tscn")

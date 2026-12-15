@@ -29,5 +29,5 @@ func _on_button_hover(button, scale_factor):
 
 func _on_backmenu_pressed():
 	button_click_sound.play()
-	await get_tree().create_timer(0.4).timeout
-	get_tree().change_scene_to_file("res://InGame/GameScene.tscn")
+	await get_tree().create_timer(0.25).timeout
+	Transition.change_scene("res://InGame/GameScene.tscn")

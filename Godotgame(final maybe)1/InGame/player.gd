@@ -232,6 +232,7 @@ func take_damage(damage):
 	if not is_alive or invulnerable:
 		return
 	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
+	GameStats.damage_taken += damage
 	_iframes_left = maxf(_iframes_left, hurt_iframes)
 	Fx.flash(player, Fx.COLOR_PLAYER_HIT, 0.25)
 	Fx.damage_number(get_parent(), global_position, damage, Fx.COLOR_PLAYER_HIT)
@@ -343,4 +344,4 @@ func _end_round(scene_path: String, delay: float, freeze: bool = false) -> void:
 	else:
 		await get_tree().create_timer(delay).timeout
 		get_tree().paused = false
-		get_tree().change_scene_to_file(scene_path)
+		Transition.change_scene(scene_path)
