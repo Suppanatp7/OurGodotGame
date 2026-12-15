@@ -83,27 +83,6 @@ func get_volume(bus_name: String) -> float:
 		"SFX": return sfx_volume
 	return master_volume
 
-## A "LABEL [-----o---]" row bound to an audio bus. Used by Settings and the pause menu.
-func make_volume_row(bus_name: String, label_text: String, font_size: int, slider_width: float) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 30)
-	var label := Label.new()
-	label.text = label_text
-	label.add_theme_font_override("font", FONT)
-	label.add_theme_font_size_override("font_size", font_size)
-	label.custom_minimum_size.x = font_size * 4.2
-	row.add_child(label)
-	var slider := HSlider.new()
-	slider.min_value = 0.0
-	slider.max_value = 1.0
-	slider.step = 0.05
-	slider.custom_minimum_size = Vector2(slider_width, 60)
-	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	slider.value = get_volume(bus_name)
-	slider.value_changed.connect(func(v: float): set_volume(bus_name, v))
-	row.add_child(slider)
-	return row
-
 func set_fullscreen(on: bool, save: bool = true) -> void:
 	fullscreen = on
 	if DisplayServer.get_name() != "headless":

@@ -50,8 +50,8 @@ func _build():
 	_resume_button = _add_button(box, "RESUME", close)
 	_add_button(box, "RESTART", _on_restart)
 
-	box.add_child(GameStats.make_volume_row("Music", "MUSIC", 50, 450))
-	box.add_child(GameStats.make_volume_row("SFX", "SFX", 50, 450))
+	box.add_child(UiStyle.volume_row("Music", "MUSIC", 50, 450))
+	box.add_child(UiStyle.volume_row("SFX", "SFX", 50, 450))
 
 	_add_button(box, "QUIT TO MENU", _on_quit)
 
