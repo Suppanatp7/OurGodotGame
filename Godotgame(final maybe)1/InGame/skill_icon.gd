@@ -1,13 +1,17 @@
 extends Control
 
-## HUD icon for the fire skill. A dark overlay drains away as the cooldown recharges,
-## the seconds left are shown in the middle, and the icon pulses when it's ready.
-## Reads fire_skill_cooldown / fire_cooldown_left from the player (the scene owner).
+## HUD cooldown icon (fire skill, dash). A dark overlay drains away as the cooldown
+## recharges, the time left is shown in the middle, and the icon pulses when ready.
+## Reads the three player properties named below from the scene owner (the player).
 
 const FONT := preload("res://sprite/font/VCR_OSD_MONO_1.001.ttf")
 
 @export var icon_texture: Texture2D
 @export var key_hint: String = "RMB"
+@export var icon_text: String = ""  # shown when there's no icon_texture
+@export var cooldown_left_property: StringName = &"fire_cooldown_left"
+@export var cooldown_total_property: StringName = &"fire_skill_cooldown"
+@export var ready_property: StringName = &"can_use_fire_skill"
 
 var player
 var _shade: ColorRect
@@ -32,6 +36,14 @@ func _ready():
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(icon)
+
+	if icon_texture == null and icon_text != "":
+		var text := _make_label(34)
+		text.text = icon_text
+		text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		text.add_theme_color_override("font_color", Color(0.55, 0.92, 1.0))
+		add_child(text)
 
 	_shade = ColorRect.new()
 	_shade.color = Color(0, 0, 0, 0.7)
@@ -63,16 +75,21 @@ func _make_label(font_size: int) -> Label:
 func _process(_delta):
 	if not is_instance_valid(player):
 		return
-	var total: float = maxf(player.fire_skill_cooldown, 0.001)
-	var left: float = player.fire_cooldown_left
+	var total: float = maxf(player.get(cooldown_total_property), 0.001)
+	var left: float = player.get(cooldown_left_property)
 	var ratio := clampf(left / total, 0.0, 1.0)
 
 	# Overlay shrinks from the top down as the skill recharges.
 	_shade.position = Vector2(0, size.y * (1.0 - ratio))
 	_shade.size = Vector2(size.x, size.y * ratio)
-	_seconds.text = str(ceili(left)) if left > 0.0 else ""
+	if left <= 0.0:
+		_seconds.text = ""
+	elif total < 3.0:
+		_seconds.text = "%.1f" % left
+	else:
+		_seconds.text = str(ceili(left))
 
-	var is_ready: bool = player.can_use_fire_skill
+	var is_ready: bool = player.get(ready_property)
 	modulate = Color.WHITE if is_ready else Color(0.75, 0.75, 0.75)
 	if is_ready and not _was_ready:
 		var tween := create_tween()

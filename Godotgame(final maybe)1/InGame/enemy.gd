@@ -7,6 +7,7 @@ extends CharacterBody2D
 @export var knockback_strength: float = 600.0  #boucne
 @export var contact_damage: float = 20.0
 @export var death_anim_time: float = 1.0
+@export_range(0.0, 1.0) var drop_chance: float = 0.5  # chance to drop a potion on death
 @onready var currentHealth: float = healthMax
 
 @onready var sprite = $AnimatedSprite2D
@@ -43,7 +44,7 @@ func _physics_process(_delta):
 	move_and_slide()
 
 func _on_Hitbox_body_entered(body):
-	if is_dead or not body.is_in_group("player") or not body.get("is_alive"):
+	if is_dead or not body.is_in_group("player") or not body.get("is_alive") or body.get("invulnerable"):
 		return
 	var knockback_direction = (global_position - body.global_position).normalized()#boucne
 	velocity = knockback_direction * knockback_strength#boucne
@@ -76,6 +77,8 @@ func die():
 	sprite.play("enemydied")
 	Fx.shake(get_tree(), 0.2)
 	var game = get_parent()
+	if game is Node2D and randf() < drop_chance:
+		Pickup.spawn(game, global_position, Pickup.random_kind())
 	if game != null and game.has_method("on_enemy_died"):
 		game.on_enemy_died()
 	# A plain connect (not await) so nothing resumes on a freed instance after a scene change.

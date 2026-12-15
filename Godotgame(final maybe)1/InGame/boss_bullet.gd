@@ -23,6 +23,8 @@ func _on_body_entered(body):
 	if _spent:
 		return
 	if body.is_in_group("player"):
+		if body.get("invulnerable"):
+			return  # dashed through it
 		body.take_damage(bullet_damage)
 		_despawn()
 	elif body is StaticBody2D:  # walls

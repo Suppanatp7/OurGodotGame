@@ -2,6 +2,10 @@ class_name Player extends CharacterBody2D
 
 const GAME_OVER_SCENE := "res://InGame/game_over_scene.tscn"
 const TIME_OUT_SCENE := "res://InGame/time_out_scene.tscn"
+const FONT := preload("res://sprite/font/VCR_OSD_MONO_1.001.ttf")
+
+const MASK_NORMAL := 5  # world + enemy
+const MASK_DASH := 1    # world only: dash through enemies, not walls
 
 @onready var timeToLive: Timer = $HUD/TimeLabel/GameTimer
 @onready var label: Label = $HUD/TimeLabel
@@ -11,6 +15,18 @@ const TIME_OUT_SCENE := "res://InGame/time_out_scene.tscn"
 @export var healthMax: float = 500
 @export var shoot_cooldown: float = 0.35  # min time between M1 shots (was 0.1 = boss melted too fast)
 @export var fire_skill_cooldown: float = 20.0
+
+@export_group("Dash")
+@export var dash_speed: float = 2600.0
+@export var dash_time: float = 0.15
+@export var dash_cooldown: float = 0.8
+@export var dash_extra_iframes: float = 0.1  # invulnerable a bit after the dash ends
+
+@export_group("Pickups")
+@export var heal_amount: float = 100.0
+@export var powerup_time: float = 8.0
+@export var triple_shot_spread_deg: float = 12.0
+
 @onready var currentHealth: float = healthMax
 @onready var player = $AnimatedSprite2D
 @onready var bullet_scene = preload("res://InGame/Bullet.tscn")
@@ -24,24 +40,69 @@ var fire_cooldown_left: float = 0.0
 var casting_fire: bool = false
 var can_use_fire_skill: bool:
 	get:
-		return is_alive and not casting_fire and fire_cooldown_left <= 0.0
+		return is_alive and not casting_fire and not is_dashing and fire_cooldown_left <= 0.0
+
+# Dash state
+var is_dashing: bool = false
+var dash_cooldown_left: float = 0.0
+var _dash_dir := Vector2.ZERO
+var _dash_time_left := 0.0
+var _iframes_left := 0.0
+var _afterimage_timer := 0.0
+var _sprite_base_scale := Vector2.ONE
+var _dash_sound: AudioStreamPlayer
+var can_dash: bool:
+	get:
+		return is_alive and not is_dashing and not casting_fire and dash_cooldown_left <= 0.0
+var invulnerable: bool:
+	get:
+		return _iframes_left > 0.0
+
+# Power-ups (seconds left)
+var triple_shot_left: float = 0.0
+var rapid_fire_left: float = 0.0
+var _buff_label: Label
 
 func _ready() -> void:
 	timeToLive.timeout.connect(on_game_timer_timeout)
 	timeToLive.start()
 	Fx.set_crosshair(true)  # custom high-contrast crosshair for mouse aiming
+	_sprite_base_scale = player.scale
+
+	_dash_sound = AudioStreamPlayer.new()
+	_dash_sound.stream = shoot_sound.stream
+	_dash_sound.pitch_scale = 0.55
+	_dash_sound.volume_db = -4.0
+	add_child(_dash_sound)
+
+	# Active power-ups, under the timer.
+	_buff_label = Label.new()
+	_buff_label.add_theme_font_override("font", FONT)
+	_buff_label.add_theme_font_size_override("font_size", 36)
+	_buff_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_buff_label.add_theme_constant_override("outline_size", 8)
+	_buff_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_buff_label.position = Vector2(24, 95)
+	$HUD.add_child(_buff_label)
 
 func _exit_tree() -> void:
 	Fx.set_crosshair(false)
 
-func _physics_process(_delta):
+func _physics_process(delta):
 	if not is_alive:
 		velocity = Vector2.ZERO
 		return
 
-	var direction = Vector2.ZERO
-	direction.x = Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
-	direction.y = Input.get_action_strength("move_down") - Input.get_action_strength("move_up")
+	if dash_cooldown_left > 0.0:
+		dash_cooldown_left = maxf(dash_cooldown_left - delta, 0.0)
+	if _iframes_left > 0.0:
+		_iframes_left = maxf(_iframes_left - delta, 0.0)
+
+	if is_dashing:
+		_dash_step(delta)
+		return
+
+	var direction = _input_direction()
 
 	if direction.length() > 0:
 		last_direction = direction.normalized()
@@ -67,14 +128,75 @@ func _physics_process(_delta):
 	else:
 		player.play("stand")
 
+func _input_direction() -> Vector2:
+	return Vector2(
+		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
+		Input.get_action_strength("move_down") - Input.get_action_strength("move_up"))
+
 func _input(event):
 	if not is_alive:
 		return
+	if event.is_action_pressed("dash") and can_dash:
+		start_dash()
 	if event.is_action_pressed("shoot") and can_shoot:
 		shoot()
 	if event.is_action_released("fireSkill") and can_use_fire_skill:
 		fire_skill_shooted()
 
+# ---------------------------------------------------------------- dash
+## Dash in the movement direction (or toward the mouse when standing still).
+## Passes through enemies and dodges bullets; walls still block it.
+func start_dash() -> void:
+	var dir := _input_direction()
+	_dash_dir = dir.normalized() if dir.length() > 0.1 else aim_direction()
+	is_dashing = true
+	_dash_time_left = dash_time
+	_iframes_left = dash_time + dash_extra_iframes
+	dash_cooldown_left = dash_cooldown
+	_afterimage_timer = 0.0
+	collision_mask = MASK_DASH
+
+	_dash_sound.play()
+	Fx.burst(get_parent(), global_position + Vector2(0, 30), Color(0.85, 0.85, 0.8), 12, 220.0, 0.35)
+	# Squash & stretch along the dash
+	var stretch := Vector2(1.3, 0.75) if absf(_dash_dir.x) >= absf(_dash_dir.y) else Vector2(0.75, 1.3)
+	player.scale = _sprite_base_scale * stretch
+	create_tween().tween_property(player, "scale", _sprite_base_scale, dash_time + 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _dash_step(delta: float) -> void:
+	velocity = _dash_dir * dash_speed
+	move_and_slide()
+	_afterimage_timer -= delta
+	if _afterimage_timer <= 0.0:
+		_afterimage_timer = 0.025
+		_spawn_afterimage()
+	_dash_time_left -= delta
+	if _dash_time_left <= 0.0:
+		_end_dash()
+
+func _end_dash() -> void:
+	is_dashing = false
+	velocity = Vector2.ZERO
+	collision_mask = MASK_NORMAL
+
+func _spawn_afterimage() -> void:
+	var tex: Texture2D = player.sprite_frames.get_frame_texture(player.animation, player.frame)
+	var world := get_parent()
+	if tex == null or world == null:
+		return
+	var ghost := Sprite2D.new()
+	ghost.texture = tex
+	ghost.flip_h = player.flip_h
+	ghost.modulate = Color(0.45, 0.9, 1.0, 0.6)
+	world.add_child(ghost)
+	world.move_child(ghost, get_index())  # draw under the player, over the map
+	ghost.global_position = player.global_position
+	ghost.global_scale = player.global_scale
+	var tween := ghost.create_tween()
+	tween.tween_property(ghost, "modulate:a", 0.0, 0.25)
+	tween.tween_callback(ghost.queue_free)
+
+# ---------------------------------------------------------------- shooting
 # Aim at the mouse; fall back to the facing direction if the cursor is on top of the player.
 func aim_direction() -> Vector2:
 	var to_mouse := get_global_mouse_position() - global_position
@@ -82,19 +204,27 @@ func aim_direction() -> Vector2:
 
 func shoot():
 	can_shoot = false
-	var bullet = bullet_scene.instantiate()
-	bullet.position = position
-	bullet.direction = aim_direction()
-	get_parent().add_child(bullet)
+	var dir := aim_direction()
+	var angles := [0.0]
+	if triple_shot_left > 0.0:
+		var spread := deg_to_rad(triple_shot_spread_deg)
+		angles = [-spread, 0.0, spread]
+	for angle in angles:
+		var bullet = bullet_scene.instantiate()
+		bullet.position = position
+		bullet.direction = dir.rotated(angle)
+		get_parent().add_child(bullet)
+		if bullet.has_node("AnimatedSprite2D"):
+			bullet.get_node("AnimatedSprite2D").play("shootnormal")
 	shoot_sound.play()
 
-	if bullet.has_node("AnimatedSprite2D"):
-		bullet.get_node("AnimatedSprite2D").play("shootnormal")
-	await get_tree().create_timer(shoot_cooldown).timeout
+	var cooldown := shoot_cooldown * (0.5 if rapid_fire_left > 0.0 else 1.0)
+	await get_tree().create_timer(cooldown).timeout
 	can_shoot = true
 
+# ---------------------------------------------------------------- health
 func take_damage(damage):
-	if not is_alive:
+	if not is_alive or invulnerable:
 		return
 	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
 	Fx.flash(player, Fx.COLOR_PLAYER_HIT, 0.25)
@@ -103,10 +233,35 @@ func take_damage(damage):
 	if currentHealth <= 0.0:
 		die()
 
+## Called by Pickup. Returns false if the pickup should stay on the ground.
+func apply_pickup(kind: int) -> bool:
+	if not is_alive:
+		return false
+	var world := get_parent()
+	match kind:
+		Pickup.Kind.HEAL:
+			if currentHealth >= healthMax:
+				return false
+			var healed := minf(heal_amount, healthMax - currentHealth)
+			currentHealth += healed
+			Fx.flash(player, Color(0.35, 1.0, 0.45), 0.35)
+			Fx.float_text(world, global_position, "+%d" % int(healed), Color(0.35, 1.0, 0.45))
+		Pickup.Kind.TRIPLE_SHOT:
+			triple_shot_left = powerup_time
+			Fx.flash(player, Pickup.LIQUID_COLORS[kind], 0.35)
+			Fx.float_text(world, global_position, "TRIPLE SHOT!", Pickup.LIQUID_COLORS[kind])
+		Pickup.Kind.RAPID_FIRE:
+			rapid_fire_left = powerup_time
+			Fx.flash(player, Pickup.LIQUID_COLORS[kind], 0.35)
+			Fx.float_text(world, global_position, "RAPID FIRE!", Pickup.LIQUID_COLORS[kind])
+	return true
+
 func die():
 	is_alive = false
+	is_dashing = false
 	velocity = Vector2.ZERO
 	set_deferred("collision_layer", 0)  # enemies stop hitting/pushing the body
+	player.modulate.a = 1.0
 	player.play("died")
 	timeToLive.stop()
 	_end_round(GAME_OVER_SCENE, 1.3)
@@ -125,6 +280,21 @@ func _process(delta: float) -> void:
 	label.text = "%02d:%02d" % timer_left_to_live()
 	if fire_cooldown_left > 0.0:
 		fire_cooldown_left = maxf(fire_cooldown_left - delta, 0.0)
+	if triple_shot_left > 0.0:
+		triple_shot_left = maxf(triple_shot_left - delta, 0.0)
+	if rapid_fire_left > 0.0:
+		rapid_fire_left = maxf(rapid_fire_left - delta, 0.0)
+
+	# Flicker while invulnerable
+	if is_alive:
+		player.modulate.a = 0.45 if invulnerable else 1.0
+
+	var buffs := PackedStringArray()
+	if triple_shot_left > 0.0:
+		buffs.append("TRIPLE SHOT %ds" % ceili(triple_shot_left))
+	if rapid_fire_left > 0.0:
+		buffs.append("RAPID FIRE %ds" % ceili(rapid_fire_left))
+	_buff_label.text = "\n".join(buffs)
 
 # Fire skill
 func fire_skill_shooted():

@@ -24,10 +24,14 @@ static func flash(item: CanvasItem, color: Color = Color.WHITE, duration: float 
 
 ## Spawns a number that floats up and fades out above global_pos.
 static func damage_number(world: Node, global_pos: Vector2, amount: float, color: Color = Color.WHITE) -> void:
+	float_text(world, global_pos, str(int(round(amount))), color)
+
+## Floating text (damage numbers, "+50", "TRIPLE SHOT!").
+static func float_text(world: Node, global_pos: Vector2, text: String, color: Color = Color.WHITE) -> void:
 	if not is_instance_valid(world) or not world.is_inside_tree():
 		return
 	var label := Label.new()
-	label.text = str(int(round(amount)))
+	label.text = text
 	label.add_theme_font_override("font", FONT)
 	label.add_theme_font_size_override("font_size", 44)
 	label.add_theme_color_override("font_color", color)
@@ -37,13 +41,52 @@ static func damage_number(world: Node, global_pos: Vector2, amount: float, color
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.z_index = 100
 	world.add_child(label)
-	label.size = Vector2(200, 50)
-	label.global_position = global_pos + Vector2(-100 + randf_range(-25, 25), -110 + randf_range(-10, 10))
+	label.size = Vector2(400, 50)
+	label.global_position = global_pos + Vector2(-200 + randf_range(-25, 25), -110 + randf_range(-10, 10))
 
 	var tween := label.create_tween().set_parallel(true)
 	tween.tween_property(label, "position:y", label.position.y - 90, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "modulate:a", 0.0, 0.45).set_delay(0.3)
 	tween.chain().tween_callback(label.queue_free)
+
+## One-shot particle burst (dust, sparkles). Plain squares, no texture needed.
+static func burst(world: Node, global_pos: Vector2, color: Color, amount: int = 16, speed: float = 320.0, life: float = 0.5) -> void:
+	if not is_instance_valid(world) or not world.is_inside_tree():
+		return
+	var p := CPUParticles2D.new()
+	p.one_shot = true
+	p.amount = amount
+	p.lifetime = life
+	p.explosiveness = 1.0
+	p.spread = 180.0
+	p.gravity = Vector2.ZERO
+	p.initial_velocity_min = speed * 0.4
+	p.initial_velocity_max = speed
+	p.damping_min = speed * 0.8
+	p.damping_max = speed * 1.2
+	p.scale_amount_min = 6.0
+	p.scale_amount_max = 11.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, color)
+	ramp.set_color(1, Color(color, 0.0))
+	p.color_ramp = ramp
+	p.z_index = 50
+	world.add_child.call_deferred(p)
+	p.set_deferred("global_position", global_pos)
+	p.set_deferred("emitting", true)
+	p.finished.connect(p.queue_free)
+
+## Fire-and-forget sound that frees itself.
+static func play_sound(world: Node, stream: AudioStream, pitch: float = 1.0, volume_db: float = 0.0) -> void:
+	if not is_instance_valid(world) or not world.is_inside_tree() or stream == null:
+		return
+	var player := AudioStreamPlayer.new()
+	player.stream = stream
+	player.pitch_scale = pitch
+	player.volume_db = volume_db
+	player.autoplay = true
+	player.finished.connect(player.queue_free)
+	world.add_child.call_deferred(player)
 
 # ---------------------------------------------------------------- crosshair
 const CROSSHAIR_SIZE := 48

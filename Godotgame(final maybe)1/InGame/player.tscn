@@ -382,6 +382,21 @@ script = ExtResource("14_shake")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1900000001]
 
+[node name="DashIcon" type="Control" parent="HUD" unique_id=1900000003]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 180.0
+offset_top = 920.0
+offset_right = 300.0
+offset_bottom = 1040.0
+mouse_filter = 2
+script = ExtResource("15_skicon")
+key_hint = "SPACE"
+icon_text = "DASH"
+cooldown_left_property = &"dash_cooldown_left"
+cooldown_total_property = &"dash_cooldown"
+ready_property = &"can_dash"
+
 [node name="FireSkillIcon" type="Control" parent="HUD" unique_id=1900000002]
 layout_mode = 3
 anchors_preset = 0

@@ -59,7 +59,7 @@ func shoot_bullet():
 	shoot_sound.play()
 
 func _on_Hitbox_body_entered(body):
-	if is_dead or not body.is_in_group("player") or not body.get("is_alive"):
+	if is_dead or not body.is_in_group("player") or not body.get("is_alive") or body.get("invulnerable"):
 		return
 	var knockback_direction = (global_position - body.global_position).normalized()#boucne
 	velocity = knockback_direction * knockback_strength#boucne
