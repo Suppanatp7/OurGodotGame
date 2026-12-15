@@ -12,7 +12,7 @@ const PAGES := [
 	["cell", "You are a prisoner, locked in an underground dungeon full of danger for anyone who tries to escape."],
 	["guard", "Tonight the guard is on his break... and the rusty lock on your cell has finally given way."],
 	["hall", "Monsters roam the halls, and the Gate Guardian blocks the only way out."],
-	["crypt", "Beyond the gate lies the crypt, ruled by the Lich. You must get through before the guard returns."],
+	["crypt", "Beyond the gate lie the Lich's crypt and an old throne room, where something waits that looks just like you."],
 	["sword", "In the dark you find an old sword, still glowing with light. Take it. Escape."],
 ]
 const CHARS_PER_SEC := 45.0

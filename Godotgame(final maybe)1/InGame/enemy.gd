@@ -12,6 +12,9 @@ extends CharacterBody2D
 ##   bomber   - rushes you, lights up, then explodes (also hurts other enemies)
 ##   cultist  - hangs back and summons bats
 ##   mummy    - (level 2) slow, tough, grabs and slows you
+##   knight   - (level 3) shield in front blocks 80% of damage: hit it from
+##              behind, while it's stunned, or with skills that hit everywhere
+##   spider   - (level 3) fast and twitchy, leaves webs that slow you
 ## Types with "art" use code-drawn pixel art from PixelArt instead of the bat sprite.
 
 const TYPES := {
@@ -53,6 +56,14 @@ const TYPES := {
 	"cultist": {
 		"art": "cultist", "speed": 110.0, "healthMax": 150.0, "contact_damage": 10.0,
 		"behavior": "summoner", "preferred_distance": 650.0, "drop_chance": 0.5,
+	},
+	"knight": {
+		"art": "knight", "speed": 95.0, "healthMax": 220.0, "contact_damage": 30.0,
+		"behavior": "shield", "knockback_strength": 80.0, "size_mult": 1.1, "drop_chance": 0.4,
+	},
+	"spider": {
+		"art": "spider", "speed": 330.0, "healthMax": 70.0, "contact_damage": 15.0,
+		"behavior": "spider", "size_mult": 0.85, "drop_chance": 0.15,
 	},
 	"mummy": {
 		"art": "mummy", "speed": 85.0, "healthMax": 260.0, "contact_damage": 30.0,
@@ -112,6 +123,8 @@ var _pending_number := 0.0  # damage hits in the same frame show one merged numb
 var _exploded := false
 var _stun := 0.0            # lightning / radiant burst
 var elite := false          # tougher, glowing gold, drops a bonus card
+var _facing := Vector2.RIGHT   # knight: where its shield points (turns slowly)
+var _zig := 0.0                # spider: zig-zag phase
 
 ## Elite version: bigger, 3x HP, hits harder, drops an upgrade card. Call before add_child().
 func make_elite() -> void:
@@ -206,7 +219,7 @@ func _physics_process(delta):
 	_action_timer -= delta
 
 	velocity = _move_for_behavior(dir, distance, delta)
-	if art != "" and absf(velocity.x) > 5.0:
+	if art != "" and behavior != "shield" and absf(velocity.x) > 5.0:
 		sprite.flip_h = velocity.x < 0.0
 	velocity += _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, 3000.0 * delta)
@@ -258,6 +271,19 @@ func _move_for_behavior(dir: Vector2, distance: float, delta: float) -> Vector2:
 				return Vector2.ZERO
 			_play("default")
 			return dir * speed
+		"shield":
+			# turns toward you slowly: circle around it (or blink) to hit its back
+			_facing = _facing.slerp(dir, minf(1.0, delta * 1.4)).normalized()
+			sprite.flip_h = _facing.x < 0.0
+			_play("attack" if distance < 260.0 else "default")
+			return dir * speed * (0.6 if distance < 260.0 else 1.0)
+		"spider":
+			_zig += delta * 9.0
+			if _action_timer <= 0.0:
+				_action_timer = randf_range(3.5, 5.0)
+				_lay_web()
+			_play("default")
+			return (dir + dir.orthogonal() * sin(_zig) * 0.9).normalized() * speed
 		"summoner":
 			if _busy > 0.0:
 				_play("attack")
@@ -323,6 +349,19 @@ func _teleport() -> void:
 		Fx.burst(get_parent(), global_position, Color(0.7, 0.8, 1.0), 10, 160.0, 0.4))
 	tween.tween_property(sprite, "modulate:a", 0.85, 0.35)
 
+func _lay_web() -> void:
+	var game = get_parent()
+	if game == null:
+		return
+	var web := Sprite2D.new()
+	web.texture = PixelArt.web_texture()
+	web.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	web.scale = Vector2(6, 6)
+	web.z_index = -4
+	web.set_script(preload("res://InGame/web.gd"))
+	game.add_child(web)
+	web.global_position = global_position + Vector2(0, 30)
+
 func _light_fuse() -> void:
 	_action_timer = -1000.0   # only once
 	_busy = 0.75
@@ -339,6 +378,8 @@ func death_sound() -> String:
 		"slime", "slime_small": return "die_slime"
 		"skeleton", "mummy": return "die_bone"
 		"ghost", "cultist": return "die_ghost"
+		"spider": return "die_slime"
+		"knight": return "die_bone"
 	return "die"
 
 func _explode() -> void:
@@ -410,6 +451,13 @@ func _hit_player(body) -> void:
 func take_damage(damage):
 	if is_dead:
 		return
+	if behavior == "shield" and _stun <= 0.0 and _has_player():
+		var from: Vector2 = (player.global_position - global_position).normalized()
+		if _facing.dot(from) > 0.35:   # hit on the shield
+			damage *= 0.2
+			if randf() < 0.5:
+				Fx.float_text(get_parent(), global_position + Vector2(0, -110), "BLOCK", Color(0.8, 0.85, 0.95))
+			Fx.impact(get_parent(), global_position + _facing * 60.0, Color(0.9, 0.9, 1.0), 0.6, 5)
 	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
 	Fx.flash(sprite)
 	if currentHealth > 0.0:

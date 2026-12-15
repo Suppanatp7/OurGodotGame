@@ -16,7 +16,10 @@ const GAME_SCENE := "res://InGame/GameScene.tscn"
 const ENEMY_SCENE := preload("res://InGame/enemy.tscn")
 const BOSS_SCENE := preload("res://InGame/boss.tscn")
 const LICH_SCRIPT := preload("res://InGame/lich.gd")
-const LAST_LEVEL := 2
+const SHADOW_SCRIPT := preload("res://InGame/shadow.gd")
+const LAST_LEVEL := 3
+const LEVEL_NAMES := ["THE DUNGEON", "THE CRYPT", "THE THRONE"]
+const LEVEL_THEMES := ["dungeon", "crypt", "throne"]
 
 const LEVEL_1 := [
 	[["bat", 3], ["slime", 2]],
@@ -32,6 +35,14 @@ const LEVEL_2 := [
 	[["ghost", 3], ["skeleton", 3], ["tank", 2], ["shooter", 2]],
 	[["mummy", 3], ["cultist", 2], ["bomber", 2], ["ghost", 2], ["runner", 3]],
 	[["lich", 1], ["skeleton", 2]],
+]
+
+const LEVEL_3 := [
+	[["knight", 2], ["spider", 3], ["ghost", 2]],
+	[["spider", 4], ["skeleton", 2], ["knight", 2], ["bomber", 2]],
+	[["knight", 3], ["cultist", 2], ["mummy", 2], ["spider", 3]],
+	[["knight", 3], ["spider", 4], ["ghost", 3], ["tank", 2], ["shooter", 2]],
+	[["shadow", 1], ["spider", 2]],
 ]
 
 var level := 1
@@ -58,11 +69,11 @@ func _enter_tree():
 		level = GameStats.level
 	else:
 		level = 1
-		GameStats.start_run((LEVEL_1.size() - 1) + (LEVEL_2.size() - 1))
+		GameStats.start_run((LEVEL_1.size() - 1) + (LEVEL_2.size() - 1) + (LEVEL_3.size() - 1))
 	GameStats.continuing = false
 	GameStats.level = level
-	WAVES = LEVEL_1 if level == 1 else LEVEL_2
-	$DungeonMap.map_theme = "dungeon" if level == 1 else "crypt"
+	WAVES = [LEVEL_1, LEVEL_2, LEVEL_3][clampi(level, 1, 3) - 1]
+	$DungeonMap.map_theme = LEVEL_THEMES[clampi(level, 1, 3) - 1]
 
 func _ready():
 	if level > 1:
@@ -71,7 +82,7 @@ func _ready():
 		var player := get_tree().get_first_node_in_group("player")
 		if player:
 			player.apply_upgrade("unlock_" + GameStats.start_ability, true)
-	Jukebox.play("dungeon" if level == 1 else "crypt", 1.5)
+	Jukebox.play(["dungeon", "crypt", "throne"][clampi(level, 1, 3) - 1], 1.5)
 	add_child(PauseMenu.new())
 	if level == 1 and not GameStats.tutorial_done:
 		add_child(Tutorial.new())
@@ -89,11 +100,11 @@ func _start_wave(number: int) -> void:
 	var is_boss_wave := number == WAVES.size()
 	var title := "BOSS" if is_boss_wave else "WAVE %d" % number
 	if number == 1:
-		title = "LEVEL %d\n%s" % [level, "THE DUNGEON" if level == 1 else "THE CRYPT"]
+		title = "LEVEL %d\n%s" % [level, LEVEL_NAMES[clampi(level, 1, 3) - 1]]
 	_hud.show_banner(title, is_boss_wave, 1.8 if number == 1 else 1.2)
 	if is_boss_wave:
 		Jukebox.play("boss", 0.6)
-		Sfx.play(self, "boss_roar", 0.0, 1.0 if level == 1 else 0.8, 0.0)
+		Sfx.play(self, "boss_roar", 0.0, [1.0, 0.8, 0.65][clampi(level, 1, 3) - 1], 0.0)
 	else:
 		Sfx.play(self, "wave_start", -4.0, 1.0, 0.0)
 
@@ -136,10 +147,13 @@ func spawn_enemy(type_name: String, local_pos: Vector2, elite: bool = false) -> 
 	if game_ended:
 		return null
 	var node: Node2D
-	if type_name == "boss" or type_name == "lich":
+	if type_name in ["boss", "lich", "shadow"]:
 		node = BOSS_SCENE.instantiate()
 		if type_name == "lich":
 			node.set_script(LICH_SCRIPT)
+			node.configure()
+		elif type_name == "shadow":
+			node.set_script(SHADOW_SCRIPT)
 			node.configure()
 		boss = node
 		_hud.track_boss(node)
@@ -275,7 +289,7 @@ func _open_exit() -> void:
 			enemy.drop_chance = 0.0
 			enemy.die()
 	var last := level >= LAST_LEVEL
-	_hud.show_banner("VICTORY!" if last else "GUARDIAN DEFEATED!", last, 1.6)
+	_hud.show_banner("VICTORY!" if last else ["GUARDIAN DEFEATED!", "THE LICH FALLS!"][clampi(level, 1, 2) - 1], last, 1.6)
 	Jukebox.stop(2.0)
 	Sfx.play(self, "win_sting", -3.0, 1.0, 0.0)
 	get_tree().create_timer(2.0, false).timeout.connect(func():
@@ -357,7 +371,7 @@ func _teleport(player: Node2D) -> void:
 	player.velocity = Vector2.ZERO
 	var gate_global := to_global(map.position + map.gate_center + Vector2(0, 40))
 	Fx.play_sound(self, Fx.synth("holy"), 1.2, -2.0)
-	var color := Color(1.0, 0.95, 0.75) if level == 1 else Color(0.6, 1.0, 0.85)
+	var color: Color = [Color(1.0, 0.95, 0.75), Color(0.6, 1.0, 0.85), Color(0.8, 0.6, 1.0)][clampi(level, 1, 3) - 1]
 	var tween := player.create_tween()
 	tween.tween_property(player, "global_position", gate_global, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.parallel().tween_property(player, "scale", Vector2(0.15, 1.6), 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)

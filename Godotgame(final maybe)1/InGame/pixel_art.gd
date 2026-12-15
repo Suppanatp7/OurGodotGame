@@ -122,6 +122,8 @@ static func enemy_frames(kind: String) -> SpriteFrames:
 		"cultist": return _cached("cultist", _cultist)
 		"mummy": return _cached("mummy", _mummy)
 		"lich": return _cached("lich", _lich)
+		"knight": return _cached("knight", _knight)
+		"spider": return _cached("spider", _spider)
 	push_warning("PixelArt: unknown enemy art '%s'" % kind)
 	return _cached("slime", _slime)
 
@@ -355,6 +357,98 @@ static func _mummy() -> SpriteFrames:
 		c.outline(Color(OUTLINE, a))
 		death.append(c.tex())
 	return _frames({"default": [6, true, walk], "attack": [6, true, walk], "enemydied": [6, false, death]})
+
+# Shield knight: dark armour, tall shield on its left (faces right; flip_h to face left)
+static func _knight_frame(step: float, bob: int, guard: bool) -> ImageTexture:
+	var steel := Color(0.48, 0.5, 0.58)
+	var dark := steel.darkened(0.45)
+	var c := Canvas.new(24, 24)
+	c.rect(int(9 - step), 17 + bob, 3, 6 - bob, dark)
+	c.rect(int(13 + step), 17 + bob, 3, 6 - bob, dark)
+	c.ball(12, 13 + bob, 5.0, 5.5, steel)
+	c.rect(9, 12 + bob, 7, 1, dark)
+	c.ball(12, 6 + bob, 4.0, 4.2, steel)
+	c.rect(9, 6 + bob, 7, 1, Color(0.05, 0.05, 0.08))           # visor slit
+	c.px(13, 6 + bob, Color(1.0, 0.3, 0.2))
+	c.rect(11, 1 + bob, 2, 2, Color(0.75, 0.2, 0.2))             # plume
+	# spear arm (back)
+	c.line(8, 12 + bob, 6, 3 + bob, Color(0.45, 0.32, 0.2))
+	c.px(6, 2 + bob, Color(0.85, 0.88, 0.95))
+	# shield (front, on the right side)
+	var sx := 16 if guard else 15
+	var shield := Color(0.62, 0.15, 0.18)
+	c.rect(sx, 8 + bob, 5, 12, shield)
+	c.rect(sx, 8 + bob, 5, 1, Color(0.85, 0.7, 0.3))
+	c.rect(sx, 19 + bob, 5, 1, Color(0.85, 0.7, 0.3))
+	c.rect(sx + 2, 10 + bob, 1, 8, Color(0.85, 0.7, 0.3))
+	c.rect(sx + 1, 13 + bob, 3, 1, Color(0.85, 0.7, 0.3))
+	c.outline(OUTLINE)
+	return c.tex()
+
+static func _knight() -> SpriteFrames:
+	var walk := []
+	for i in 4:
+		walk.append(_knight_frame([-1.0, 0.0, 1.0, 0.0][i], [0, 1, 0, 1][i], false))
+	var guard := [_knight_frame(0.0, 0, true), _knight_frame(0.0, 1, true)]
+	var death := []
+	for k in 4:
+		var c := Canvas.new(24, 24)
+		var a := 1.0 - k * 0.22
+		c.ellipse(12, 21, 6 + k, 2.0, Color(0.48, 0.5, 0.58, a))
+		c.rect(14 + k, 15 + k, 5, 7 - k, Color(0.62, 0.15, 0.18, a))   # dropped shield
+		c.ball(9 - k, 18 + k, 3.5, 3.0, Color(0.48, 0.5, 0.58, a))     # helmet rolling
+		c.outline(Color(OUTLINE, a))
+		death.append(c.tex())
+	return _frames({"default": [6, true, walk], "attack": [4, true, guard], "enemydied": [6, false, death]})
+
+# Spider: black, red eyes, skittering legs
+static func _spider_frame(leg: int, bob: int) -> ImageTexture:
+	var body := Color(0.16, 0.13, 0.18)
+	var c := Canvas.new(24, 24)
+	for side in [-1, 1]:
+		for k in 4:
+			var lx: int = 12 + side * (5 + k)
+			var off: int = (leg + k) % 2 * 2 - 1
+			c.line(12 + side * 3, 14 + bob, lx, 11 + k * 2 + off + bob, body.lightened(0.15))
+			c.line(lx, 11 + k * 2 + off + bob, lx + side * 2, 16 + k * 2 + bob, body.lightened(0.15))
+	c.ball(12, 15 + bob, 5.0, 4.2, body)
+	c.ball(12, 10 + bob, 3.5, 3.0, body.lightened(0.05))
+	c.px(11, 10 + bob, Color(1, 0.2, 0.2))
+	c.px(13, 10 + bob, Color(1, 0.2, 0.2))
+	c.px(10, 11 + bob, Color(0.8, 0.15, 0.15))
+	c.px(14, 11 + bob, Color(0.8, 0.15, 0.15))
+	c.rect(11, 15 + bob, 3, 2, Color(0.75, 0.15, 0.2))           # red mark
+	c.outline(OUTLINE)
+	return c.tex()
+
+static func _spider() -> SpriteFrames:
+	var walk := []
+	for i in 4:
+		walk.append(_spider_frame(i, i % 2))
+	var death := []
+	for k in 4:
+		var c := Canvas.new(24, 24)
+		var a := 1.0 - k * 0.22
+		var body := Color(0.16, 0.13, 0.18, a)
+		c.ball(12, 17, 5.0, 3.5 - k * 0.6, body)
+		for side in [-1, 1]:
+			for j in 4:
+				c.line(12 + side * 3, 17, 12 + side * (6 + j), 13 + j * 2 - k, body.lightened(0.15))
+		c.outline(Color(OUTLINE, a))
+		death.append(c.tex())
+	return _frames({"default": [12, true, walk], "attack": [12, true, walk], "enemydied": [7, false, death]})
+
+## A sticky web on the floor (left by spiders).
+static func web_texture() -> Texture2D:
+	return _cached("web", func():
+		var c := Canvas.new(32, 32)
+		var col := Color(0.9, 0.92, 0.95, 0.55)
+		for k in 8:
+			var a := TAU * k / 8.0
+			c.line(16, 16, 16 + cos(a) * 15, 16 + sin(a) * 15, col)
+		for r in [4.0, 8.0, 12.0]:
+			c.ring(16, 16, r, 0.8, col)
+		return c.tex())
 
 # Second boss: the Lich (48x48)
 static func _lich_frame(bob: int, cast: float, eye: float) -> ImageTexture:

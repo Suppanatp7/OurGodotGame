@@ -21,6 +21,7 @@ const OUTLINE := Color(0.06, 0.05, 0.08)
 
 ## Palettes. "dungeon" = level 1 (warm torches, red carpet),
 ## "crypt" = level 2 (cold stone, green soul-fire, purple carpet).
+## "throne" = level 3 (black marble, violet fire, gold and crimson).
 const THEMES := {
 	"dungeon": {
 		"FLOOR": Color(0.25, 0.24, 0.29), "GROUT": Color(0.14, 0.13, 0.17),
@@ -38,9 +39,17 @@ const THEMES := {
 		"FLAME": [Color(0.15, 0.85, 0.45), Color(0.4, 1.0, 0.65), Color(0.7, 1.0, 0.85), Color(0.9, 1.0, 0.95)],
 		"LIGHT": Color(0.3, 1.0, 0.6),
 	},
+	"throne": {
+		"FLOOR": Color(0.17, 0.15, 0.2), "GROUT": Color(0.08, 0.06, 0.1),
+		"WALL_TOP_COLOR": Color(0.06, 0.04, 0.08), "WALL_EDGE": Color(0.3, 0.24, 0.32),
+		"BRICK": Color(0.22, 0.17, 0.26), "MORTAR": Color(0.09, 0.07, 0.11), "VOID": Color(0.02, 0.01, 0.03),
+		"CARPET": Color(0.5, 0.08, 0.12), "TRIM": Color(0.85, 0.66, 0.22), "MOSS": Color(0.3, 0.16, 0.35),
+		"FLAME": [Color(0.55, 0.2, 1.0), Color(0.7, 0.4, 1.0), Color(0.85, 0.65, 1.0), Color(0.95, 0.9, 1.0)],
+		"LIGHT": Color(0.65, 0.35, 1.0),
+	},
 }
 
-@export_enum("dungeon", "crypt") var map_theme: String = "dungeon"
+@export_enum("dungeon", "crypt", "throne") var map_theme: String = "dungeon"
 
 var FLOOR: Color
 var GROUT: Color
@@ -237,7 +246,7 @@ func open_gate() -> void:
 	swirl.orbit_velocity_max = 0.5
 	swirl.scale_amount_min = 4.0
 	swirl.scale_amount_max = 9.0
-	swirl.color = Color(1.0, 0.95, 0.75, 0.8) if map_theme == "dungeon" else Color(0.6, 1.0, 0.85, 0.8)
+	swirl.color = {"dungeon": Color(1.0, 0.95, 0.75, 0.8), "crypt": Color(0.6, 1.0, 0.85, 0.8)}.get(map_theme, Color(0.8, 0.6, 1.0, 0.8))
 	swirl.z_index = -4
 	add_child(swirl)
 	var glow := Sprite2D.new()

@@ -13,7 +13,7 @@ const ENDINGS := {
 		"title": "THE END", "color": Color(1.0, 0.82, 0.25),
 		"sub": "THANK YOU FOR PLAYING LIGHT LONE", "music": "ending",
 		"pages": [
-			["freed", "The Lich crumbles to dust. One by one, the souls it held drift free."],
+			["freed", "Your shadow shatters like black glass. The curse on the dungeon breaks, and the trapped souls drift free."],
 			["stairs", "Behind its throne, a stairway climbs toward a pale light. For the first time in years, you smell fresh air."],
 			["empty", "Far below, the guard returns from his break... to an empty cell."],
 			["dawn", "Dawn breaks over the hills. You are free, and the light goes with you."],

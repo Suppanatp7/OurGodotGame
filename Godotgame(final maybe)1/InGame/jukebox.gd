@@ -12,6 +12,7 @@ const TRACKS := {
 	"dungeon": "res://sprite/Audio/gamemusic.mp3",
 	"crypt": "res://sprite/Audio/gen/music_crypt.wav",
 	"boss": "res://sprite/Audio/gen/music_boss.wav",
+	"throne": "res://sprite/Audio/gen/music_throne.wav",
 	"ending": "res://sprite/Audio/gen/music_ending.wav",
 	"sad": "res://sprite/Audio/gen/music_sad.wav",
 }

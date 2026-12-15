@@ -415,6 +415,9 @@ def music():
     # boss: fast and driving, C minor
     song("boss", 150, ["Cm", "Cm", "G#", "A#", "Cm", "Cm", "F", "G"] * 2,
          lead_rhythm=[0.5, 0.5, 0.5, 0.5, 1, 1], arp_div=4, drums="drive", seed=31, lead_gain=0.15, bass_kind="square")
+    # throne room (level 3): dark and grand, B minor with a harmonic-minor turn
+    song("throne", 126, ["Bm", "G", "A#dim", "F#", "Bm", "Em", "G", "F#"] * 2,
+         lead_rhythm=[1, 0.5, 0.5, 1, 1], arp_div=4, drums="drive", pad=True, seed=47, lead_duty=0.35, lead_gain=0.14)
     # good ending: warm, C major
     song("ending", 84, ["C", "G", "Am", "F", "C", "G", "F", "C"],
          lead_rhythm=[1, 1, 2], arp_div=2, drums="slow", pad=True, seed=8, lead_kind="tri", lead_gain=0.22)
@@ -425,6 +428,7 @@ def music():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    sfx()
+    if "--music-only" not in sys.argv:
+        sfx()
     music()
     print("files:", len([f for f in os.listdir(OUT) if f.endswith(".wav")]))

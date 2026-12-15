@@ -78,7 +78,8 @@ func _physics_process(delta):
 		velocity = Vector2.ZERO
 	else:
 		velocity = to_player.normalized() * (enraged_speed if phase == 2 else speed)
-		sprite.play("default")
+		if sprite.sprite_frames and sprite.sprite_frames.has_animation("default"):
+			sprite.play("default")
 	velocity += _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, 3000.0 * delta)
 	move_and_slide()
