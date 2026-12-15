@@ -247,6 +247,83 @@ static func explosion(world: Node, global_pos: Vector2, size: float = 1.0) -> vo
 	boom.animation_finished.connect(boom.queue_free)
 	Sfx.play(world, "explode", -4.0 + size * 2.0, clampf(1.2 - size * 0.15, 0.6, 1.2))
 
+# ---------------------------------------------------------------- attack warnings
+## Red danger shapes shown before a boss attack lands. They pulse, fill up as the
+## attack gets closer, then vanish when it fires (after `time` seconds).
+const WARN_COLOR := Color(1.0, 0.15, 0.1)
+
+static func _warn_node(world: Node, global_pos: Vector2, time: float) -> Node2D:
+	var node := Node2D.new()
+	node.z_index = -3
+	world.add_child(node)
+	node.global_position = global_pos
+	node.modulate.a = 0.0
+	var tween := node.create_tween()
+	tween.tween_property(node, "modulate:a", 1.0, minf(0.12, time * 0.3))
+	tween.tween_interval(maxf(time - 0.12, 0.05))
+	tween.tween_property(node, "modulate:a", 0.0, 0.1)
+	tween.tween_callback(node.queue_free)
+	return node
+
+static func _poly(points: PackedVector2Array, color: Color) -> Polygon2D:
+	var poly := Polygon2D.new()
+	poly.polygon = points
+	poly.color = color
+	return poly
+
+## A lane the attack will travel along (charges, aimed shots).
+static func warn_line(world: Node, from: Vector2, dir: Vector2, length: float, width: float, time: float) -> void:
+	if not is_instance_valid(world) or not world.is_inside_tree():
+		return
+	var node := _warn_node(world, from, time)
+	node.rotation = dir.angle()
+	var h := width / 2.0
+	node.add_child(_poly(PackedVector2Array([Vector2(0, -h), Vector2(length, -h), Vector2(length, h), Vector2(0, h)]), Color(WARN_COLOR, 0.18)))
+	var fill := _poly(PackedVector2Array([Vector2(0, -h), Vector2(length, -h), Vector2(length, h), Vector2(0, h)]), Color(WARN_COLOR, 0.3))
+	fill.scale = Vector2(0.0, 1.0)
+	node.add_child(fill)
+	fill.create_tween().tween_property(fill, "scale:x", 1.0, time)
+	var edge := Line2D.new()
+	edge.points = PackedVector2Array([Vector2(0, -h), Vector2(length, -h), Vector2(length, h), Vector2(0, h), Vector2(0, -h)])
+	edge.width = 4.0
+	edge.default_color = Color(WARN_COLOR, 0.8)
+	node.add_child(edge)
+
+## A circle around a point (rings, blasts).
+static func warn_circle(world: Node, center: Vector2, radius: float, time: float) -> void:
+	if not is_instance_valid(world) or not world.is_inside_tree():
+		return
+	var node := _warn_node(world, center, time)
+	var pts := PackedVector2Array()
+	for i in 40:
+		pts.append(Vector2.RIGHT.rotated(TAU * i / 40.0) * radius * Vector2(1.0, 0.8))
+	node.add_child(_poly(pts, Color(WARN_COLOR, 0.15)))
+	var fill := _poly(pts, Color(WARN_COLOR, 0.28))
+	fill.scale = Vector2.ZERO
+	node.add_child(fill)
+	fill.create_tween().tween_property(fill, "scale", Vector2.ONE, time)
+	var edge := Line2D.new()
+	pts.append(pts[0])
+	edge.points = pts
+	edge.width = 5.0
+	edge.default_color = Color(WARN_COLOR, 0.85)
+	node.add_child(edge)
+
+## Thin lines showing each bullet of a fan.
+static func warn_fan(world: Node, from: Vector2, dir: Vector2, count: int, arc_deg: float, length: float, time: float) -> void:
+	if not is_instance_valid(world) or not world.is_inside_tree():
+		return
+	var node := _warn_node(world, from, time)
+	var arc := deg_to_rad(arc_deg)
+	for i in count:
+		var t := 0.0 if count == 1 else float(i) / (count - 1) - 0.5
+		var line := Line2D.new()
+		line.points = PackedVector2Array([Vector2.ZERO, dir.rotated(arc * t) * length])
+		line.width = 10.0
+		line.default_color = Color(WARN_COLOR, 0.45)
+		line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		node.add_child(line)
+
 static func shake(tree: SceneTree, amount: float) -> void:
 	if tree:
 		tree.call_group("camera_shake", "add_trauma", amount)

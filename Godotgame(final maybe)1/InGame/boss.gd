@@ -113,16 +113,16 @@ func _start_random_attack() -> void:
 	match attack:
 		"burst":
 			var shots := 5 if p2 else 3
-			var steps := []
+			var steps := [[0.0, _warn_aim]]
 			for i in shots:
-				steps.append([0.0 if i == 0 else 0.15, _shoot_aimed])
+				steps.append([0.4 if i == 0 else 0.15, _shoot_aimed])
 			_queue(steps)
 		"spread":
-			_queue([[0.0, _shoot_fan.bind(7 if p2 else 5, 70.0)]])
+			_queue([[0.0, _warn_spread.bind(7 if p2 else 5, 70.0)], [0.45, _shoot_fan.bind(7 if p2 else 5, 70.0)]])
 			if p2:
 				_steps.append([0.35, _shoot_fan.bind(6, 60.0)])
 		"ring":
-			_queue([[0.0, _shoot_ring.bind(16 if p2 else 12, 0.0)]])
+			_queue([[0.0, _warn_ring], [0.5, _shoot_ring.bind(16 if p2 else 12, 0.0)]])
 			if p2:
 				_steps.append([0.4, _shoot_ring.bind(16, PI / 16.0)])
 		"charge":
@@ -151,16 +151,32 @@ func _shoot_ring(count: int, offset: float) -> void:
 		_fire(Vector2.RIGHT.rotated(offset + TAU * i / count), false)
 	shoot_sound.play()
 
+## Warnings: red danger shapes shown just before each attack.
+func _warn_aim() -> void:
+	if _has_player():
+		Fx.warn_line(get_parent(), global_position, _aim(), 900.0, 40.0, 0.4)
+
+func _warn_spread(count: int, arc_deg: float) -> void:
+	if _has_player():
+		Fx.warn_fan(get_parent(), global_position, _aim(), count, arc_deg, 700.0, 0.45)
+
+func _warn_ring() -> void:
+	Fx.warn_circle(get_parent(), global_position, 330.0, 0.5)
+
 func _telegraph_charge() -> void:
 	_telegraphing = true
 	Fx.flash(sprite, Color(1, 0.1, 0.1), 0.8)
 	Fx.shake(get_tree(), 0.15)
+	if _has_player():
+		_charge_dir = _aim()   # locked now, so the warning lane is honest
+		Fx.warn_line(get_parent(), global_position, _charge_dir, charge_speed * charge_time + 120.0, 200.0, 0.6 if phase == 2 else 0.8)
 
 func _start_charge() -> void:
 	_telegraphing = false
 	if not _has_player():
 		return
-	_charge_dir = _aim()
+	if _charge_dir == Vector2.ZERO:
+		_charge_dir = _aim()
 	_charge_left = charge_time
 	Fx.shake(get_tree(), 0.3)
 

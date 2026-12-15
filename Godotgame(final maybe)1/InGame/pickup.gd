@@ -5,12 +5,13 @@ class_name Pickup extends Area2D
 ## `texture_override` (or editing _potion_texture) — the behaviour stays the same.
 ## Layer "pickup"; mask "player".
 
-enum Kind { HEAL, TRIPLE_SHOT, RAPID_FIRE }
+enum Kind { HEAL, TRIPLE_SHOT, RAPID_FIRE, CARD }
 
 const LIQUID_COLORS := {
 	Kind.HEAL: Color(0.95, 0.15, 0.2),        # red
 	Kind.TRIPLE_SHOT: Color(1.0, 0.78, 0.1),  # gold
 	Kind.RAPID_FIRE: Color(0.2, 0.8, 1.0),    # cyan
+	Kind.CARD: Color(0.8, 0.55, 1.0),         # purple: dropped by elites, opens a card pick
 }
 const PIXEL_SCALE := 5.0
 const PICKUP_SOUND := preload("res://sprite/Audio/game-start-6104.mp3")
@@ -85,6 +86,24 @@ static func _potion_texture(liquid: Color) -> ImageTexture:
 	_textures[key] = tex
 	return tex
 
+## A glowing card with a star, for elite drops.
+static func _card_texture() -> ImageTexture:
+	if _textures.has("card"):
+		return _textures["card"]
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(1, 15):
+		for x in range(3, 13):
+			var edge := x == 3 or x == 12 or y == 1 or y == 14
+			img.set_pixel(x, y, Color(0.12, 0.06, 0.2) if edge else Color(0.55, 0.3, 0.85))
+	for y in range(3, 13):
+		img.set_pixel(4, y, Color(0.8, 0.6, 1.0))
+	for p in [Vector2i(8, 4), Vector2i(7, 6), Vector2i(8, 6), Vector2i(9, 6), Vector2i(5, 7), Vector2i(6, 7), Vector2i(7, 7), Vector2i(8, 7), Vector2i(9, 7), Vector2i(10, 7), Vector2i(7, 8), Vector2i(8, 8), Vector2i(9, 8), Vector2i(6, 9), Vector2i(7, 9), Vector2i(9, 9), Vector2i(10, 9), Vector2i(6, 10), Vector2i(10, 10), Vector2i(8, 5)]:
+		img.set_pixel(p.x, p.y, Color(1.0, 0.9, 0.4))
+	var tex := ImageTexture.create_from_image(img)
+	_textures["card"] = tex
+	return tex
+
 static func _glow_texture() -> GradientTexture2D:
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color(1, 1, 1, 0.8))
@@ -118,7 +137,7 @@ func _ready():
 	add_child(_glow)
 
 	_sprite = Sprite2D.new()
-	_sprite.texture = texture_override if texture_override else _potion_texture(color)
+	_sprite.texture = texture_override if texture_override else (_card_texture() if kind == Kind.CARD else _potion_texture(color))
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.scale = Vector2.ONE * PIXEL_SCALE
 	add_child(_sprite)

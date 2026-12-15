@@ -54,17 +54,17 @@ func _start_random_attack() -> void:
 	sprite.play("attack")
 	match attack:
 		"spiral":
-			var steps := []
+			var steps := [[0.0, _warn_ring]]
 			var shots := 30 if p2 else 22
 			for i in shots:
-				steps.append([0.0 if i == 0 else 0.07, _spiral_shot.bind(p2)])
+				steps.append([0.5 if i == 0 else 0.07, _spiral_shot.bind(p2)])
 			_queue(steps)
 		"volley":
-			_queue([[0.2, _shoot_fan.bind(7 if p2 else 5, 55.0)], [0.45, _shoot_fan.bind(6 if p2 else 4, 40.0)]])
+			_queue([[0.0, _warn_spread.bind(7 if p2 else 5, 55.0)], [0.45, _shoot_fan.bind(7 if p2 else 5, 55.0)], [0.45, _shoot_fan.bind(6 if p2 else 4, 40.0)]])
 		"raise":
 			_queue([[0.0, _raise_flash], [0.7, _raise]])
 		"blink":
-			_queue([[0.0, _blink_out], [0.45, _blink_in], [0.25, _shoot_ring.bind(20 if p2 else 14, randf() * TAU)]])
+			_queue([[0.0, _blink_out], [0.45, _blink_in], [0.0, _warn_ring], [0.5, _shoot_ring.bind(20 if p2 else 14, randf() * TAU)]])
 
 func _spiral_shot(double: bool) -> void:
 	_spiral_angle += 0.42

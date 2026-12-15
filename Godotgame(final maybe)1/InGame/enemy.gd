@@ -111,6 +111,17 @@ var _hop_phase := 0.0
 var _pending_number := 0.0  # damage hits in the same frame show one merged number
 var _exploded := false
 var _stun := 0.0            # lightning / radiant burst
+var elite := false          # tougher, glowing gold, drops a bonus card
+
+## Elite version: bigger, 3x HP, hits harder, drops an upgrade card. Call before add_child().
+func make_elite() -> void:
+	elite = true
+	healthMax *= 3.0
+	contact_damage *= 1.3
+	bullet_damage *= 1.3
+	size_mult *= 1.3
+	drop_chance = 0.0
+	knockback_strength *= 0.5
 
 ## Freeze in place for a moment (still takes knockback).
 func stun(seconds: float) -> void:
@@ -139,6 +150,8 @@ func _ready():
 	_action_timer = randf_range(1.5, 3.0)
 	_hop_phase = randf() * TAU
 	_strafe_sign = 1.0 if randf() < 0.5 else -1.0
+	if elite:
+		_add_elite_aura()
 	if behavior == "ghost":
 		collision_mask = 0              # drifts through walls and pillars
 		sprite.modulate.a = 0.85
@@ -147,6 +160,30 @@ func _ready():
 
 	if hitbox == null:
 		push_warning("Enemy: Hitbox node not found")
+
+func _add_elite_aura() -> void:
+	var aura := Sprite2D.new()
+	aura.texture = Pickup._glow_texture()
+	aura.modulate = Color(1.0, 0.8, 0.25, 0.55)
+	aura.scale = Vector2(2.4, 2.0)
+	aura.position = Vector2(0, 30)
+	aura.z_index = -1
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	aura.material = add
+	add_child(aura)
+	move_child(aura, 0)
+	var pulse := aura.create_tween().set_loops()
+	pulse.tween_property(aura, "modulate:a", 0.25, 0.5).set_trans(Tween.TRANS_SINE)
+	pulse.tween_property(aura, "modulate:a", 0.6, 0.5).set_trans(Tween.TRANS_SINE)
+	var tag := UiStyle.label("ELITE", 34, Color(1.0, 0.82, 0.3))
+	tag.add_theme_constant_override("outline_size", 10)
+	tag.size = Vector2(200, 40)
+	tag.position = Vector2(-100, -150)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.scale = Vector2.ONE * 1.6 / maxf(absf(scale.x), 0.1)
+	tag.position = Vector2(-100, -150) * Vector2(1.6, 1.0) / maxf(absf(scale.x), 0.1) + Vector2(0, 0)
+	add_child(tag)
 
 func _has_player() -> bool:
 	return is_instance_valid(player)
@@ -409,7 +446,10 @@ func die():
 	GameStats.kills += 1
 	get_tree().call_group("player", "on_enemy_killed", global_position)
 	var game = get_parent()
-	if game is Node2D and randf() < drop_chance:
+	if game is Node2D and elite:
+		Pickup.spawn(game, global_position, Pickup.Kind.CARD)
+		Fx.float_text(game, global_position + Vector2(0, -120), "ELITE DOWN!", Color(1.0, 0.82, 0.3))
+	elif game is Node2D and randf() < drop_chance:
 		Pickup.spawn(game, global_position, Pickup.random_kind())
 	if splits and game != null and game.has_method("spawn_enemy"):
 		for i in 2:

@@ -13,7 +13,7 @@ class_name PlayerCombat extends Node2D
 ##               (bosses take half) and wipes nearby enemy bullets.
 
 @export_group("Sword")
-@export var sword_damage: float = 26.0
+@export var sword_damage: float = 38.0
 @export var sword_range: float = 165.0
 @export var sword_arc_deg: float = 110.0
 @export var sword_cooldown: float = 0.5

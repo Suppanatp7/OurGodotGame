@@ -370,6 +370,9 @@ func apply_pickup(kind: int) -> bool:
 			rapid_fire_left = powerup_time
 			Fx.flash(player, Pickup.LIQUID_COLORS[kind], 0.35)
 			Fx.float_text(world, global_position, "RAPID FIRE!", Pickup.LIQUID_COLORS[kind])
+		Pickup.Kind.CARD:
+			if world.has_method("offer_bonus_card"):
+				world.offer_bonus_card.call_deferred()
 	return true
 
 func die():

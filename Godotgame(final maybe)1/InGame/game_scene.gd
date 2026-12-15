@@ -103,11 +103,16 @@ func _start_wave(number: int) -> void:
 			queue.append(entry[0])
 	if not is_boss_wave:
 		queue.shuffle()
+	# From wave 2, some enemies come as elites (more in later levels).
+	var elites := 0 if (is_boss_wave or number < 2) else (1 if level == 1 else 2)
+	var elite_slots := []
+	for i in elites:
+		elite_slots.append(queue.size() - 1 - i)   # the last ones to spawn
 	_pending_spawns = queue.size()
 	for i in queue.size():
-		get_tree().create_timer(1.0 + i * spawn_interval, false).timeout.connect(_spawn_with_warning.bind(queue[i]))
+		get_tree().create_timer(1.0 + i * spawn_interval, false).timeout.connect(_spawn_with_warning.bind(queue[i], i in elite_slots))
 
-func _spawn_with_warning(type_name: String) -> void:
+func _spawn_with_warning(type_name: String, elite: bool = false) -> void:
 	if game_ended or _exit_open:
 		return
 	var pos := _pick_spawn_position()
@@ -115,7 +120,7 @@ func _spawn_with_warning(type_name: String) -> void:
 	marker.texture = Pickup._glow_texture()
 	marker.modulate = Color(1, 0.15, 0.15, 0.0)
 	marker.position = pos
-	marker.scale = Vector2(2.2, 2.2) if type_name in ["boss", "lich"] else Vector2(1.2, 1.2)
+	marker.scale = Vector2(2.2, 2.2) if type_name in ["boss", "lich", "shadow"] or elite else Vector2(1.2, 1.2)
 	add_child(marker)
 	var tween := marker.create_tween()
 	tween.tween_property(marker, "modulate:a", 0.9, spawn_warning * 0.5)
@@ -124,10 +129,10 @@ func _spawn_with_warning(type_name: String) -> void:
 		marker.queue_free()
 		_pending_spawns -= 1
 		if not _exit_open:
-			spawn_enemy(type_name, pos))
+			spawn_enemy(type_name, pos, elite))
 
 ## Spawns an enemy (or the boss) at a local position. Returns the node.
-func spawn_enemy(type_name: String, local_pos: Vector2) -> Node:
+func spawn_enemy(type_name: String, local_pos: Vector2, elite: bool = false) -> Node:
 	if game_ended:
 		return null
 	var node: Node2D
@@ -141,6 +146,8 @@ func spawn_enemy(type_name: String, local_pos: Vector2) -> Node:
 	else:
 		node = ENEMY_SCENE.instantiate()
 		node.apply_type(type_name)
+		if elite:
+			node.make_elite()
 	GameStats.apply_difficulty(node)
 	node.position = local_pos
 	add_child(node)
@@ -195,6 +202,30 @@ func _check_wave_cleared() -> void:
 	_hud.show_banner("WAVE CLEARED", false, 1.5)
 	Sfx.play(self, "wave_clear", -3.0, 1.0, 0.0)
 	get_tree().create_timer(1.6, false).timeout.connect(_offer_upgrade)
+
+## An elite's card: a free pick of 3 (ability cards first if any are left).
+func offer_bonus_card() -> void:
+	if game_ended or _exit_open:
+		return
+	if get_tree().paused:   # another menu is open: try again once it closes
+		get_tree().create_timer(0.3, false).timeout.connect(offer_bonus_card)
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null or not player.is_alive:
+		return
+	var levels: Dictionary = player.upgrade_levels
+	var pool := UpgradeMenu.roll_choices(levels, 12, current_wave, level)
+	var abilities := pool.filter(func(id): return String(id).begins_with("unlock_"))
+	var others := pool.filter(func(id): return not String(id).begins_with("unlock_"))
+	var choices: Array = (abilities.slice(0, 1) + others).slice(0, 3)
+	if choices.is_empty():
+		return
+	var menu := UpgradeMenu.new().setup(choices, levels)
+	menu.picked.connect(func(id: String):
+		if is_instance_valid(player):
+			player.apply_upgrade(id)
+			Sfx.play(self, "upgrade", -4.0, 1.0, 0.0))
+	add_child(menu)
 
 ## Between waves: pick 1 of 3 upgrades, then the next wave starts.
 func _offer_upgrade() -> void:

@@ -8,7 +8,7 @@ const IMPACT_COLOR := Color(0.55, 0.85, 1.0)
 
 @export var speed: float = 1000.0
 @export var lifetime: float = 2.0  # ตั้งเวลาให้กระสุนหายอัตโนมัติ
-@export var bullet_damage: float = 10
+@export var bullet_damage: float = 26.0
 
 @onready var sprite = $AnimatedSprite2D
 
