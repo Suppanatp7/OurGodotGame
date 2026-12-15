@@ -560,6 +560,12 @@ static func _draw_icon(id: String) -> Texture2D:
 			c.line(2, 10, 6, 14, Color(0.85, 0.7, 0.25), 2)
 			c.rect(1, 14, 2, 2, Color(0.45, 0.28, 0.16))
 			c.px(14, 2, Color(1, 1, 1))
+		"lock":
+			c.ring(8, 6, 4.0, 1.6, Color(0.75, 0.75, 0.8))
+			c.rect(3, 7, 11, 8, Color(0.85, 0.7, 0.3))
+			c.rect(3, 7, 11, 1, Color(1.0, 0.88, 0.5))
+			c.rect(7, 9, 3, 2, Color(0.2, 0.15, 0.1))
+			c.rect(8, 11, 1, 2, Color(0.2, 0.15, 0.1))
 		"blink", "phantom":   # shadow step: a figure with violet afterimages
 			for k in 3:
 				var col := Color(0.65, 0.4, 1.0, 0.3 + k * 0.3)

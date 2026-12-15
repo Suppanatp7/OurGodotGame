@@ -18,6 +18,7 @@ var continuing := false  # true while moving from one level to the next
 var carry := {}          # player HP / upgrades carried into the next level
 var time_used := 0.0     # seconds spent in levels already finished
 var difficulty := 1      # 0 easy, 1 normal, 2 hard (saved)
+var start_ability := "fire"   # fire / lightning / blink / radiant (saved)
 var tutorial_done := false
 var kills := 0
 var boss_killed := false
@@ -197,6 +198,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "sfx", sfx_volume)
 	cfg.set_value("settings", "fullscreen", fullscreen)
 	cfg.set_value("settings", "difficulty", difficulty)
+	cfg.set_value("settings", "start_ability", start_ability)
 	cfg.set_value("settings", "tutorial_done", tutorial_done)
 	cfg.save(SAVE_PATH)
 
@@ -211,4 +213,5 @@ func load_data() -> void:
 	sfx_volume = cfg.get_value("settings", "sfx", 1.0)
 	fullscreen = cfg.get_value("settings", "fullscreen", false)
 	difficulty = cfg.get_value("settings", "difficulty", 1)
+	start_ability = cfg.get_value("settings", "start_ability", "fire")
 	tutorial_done = cfg.get_value("settings", "tutorial_done", false)

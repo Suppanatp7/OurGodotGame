@@ -26,19 +26,36 @@ const UPGRADES := {
 	"vitality": ["VITALITY",     "+100 max HP\nand full heal",       3, Color(0.95, 0.3, 0.35)],
 	"vampire":  ["BLOODTHIRST",  "Heal 4 HP per kill",               3, Color(0.75, 0.1, 0.2)],
 	"orbit":    ["ORBIT BLADES", "+1 blade circling you",            4, Color(0.75, 0.82, 0.95)],
+	# New abilities (the one picked before the run is already owned)
+	"unlock_fire":      ["FIRE RING",       "Q: a ring of fire that\nburns enemies and bullets", 1, Color(1.0, 0.5, 0.15)],
+	"unlock_lightning": ["CHAIN LIGHTNING", "E: lightning that jumps\nbetween enemies, stuns", 1, Color(0.55, 0.8, 1.0)],
+	"unlock_blink":     ["SHADOW BLINK",    "F: teleport through\nenemies, slashing them", 1, Color(0.75, 0.6, 1.0)],
+	"unlock_radiant":   ["RADIANT BURST",   "R: ultimate - a blast of\nlight, clears bullets", 1, Color(1.0, 0.88, 0.5)],
 }
+
+## Upgrades for an ability only show up once you own that ability.
+const REQUIRES := {"inferno": "unlock_fire", "storm": "unlock_lightning", "phantom": "unlock_blink", "radiance": "unlock_radiant"}
+const ABILITY_ICON := {"unlock_fire": "inferno", "unlock_lightning": "storm", "unlock_blink": "blink", "unlock_radiant": "radiance"}
+const ABILITY_COLOR := Color(0.8, 0.55, 1.0)
+## The ultimate can't be found before this wave of level 1.
+const RADIANT_MIN_WAVE := 3
 
 var _choices: Array = []
 var _cards: Array[Button] = []
 var _done := false
 var _click: AudioStreamPlayer
 
-## Up to 3 random upgrades that are not maxed yet.
-static func roll_choices(levels: Dictionary, count: int = 3) -> Array:
+## Up to 3 random upgrades that are not maxed yet (ability cards included).
+static func roll_choices(levels: Dictionary, count: int = 3, wave: int = 99, level: int = 1) -> Array:
 	var pool := []
 	for id in UPGRADES:
-		if levels.get(id, 0) < UPGRADES[id][2]:
-			pool.append(id)
+		if levels.get(id, 0) >= UPGRADES[id][2]:
+			continue
+		if REQUIRES.has(id) and levels.get(REQUIRES[id], 0) == 0:
+			continue
+		if id == "unlock_radiant" and level == 1 and wave < RADIANT_MIN_WAVE:
+			continue
+		pool.append(id)
 	pool.shuffle()
 	return pool.slice(0, count)
 
@@ -88,12 +105,13 @@ func _build(levels: Dictionary) -> void:
 		card.position = target + Vector2(0, 80)
 		card.modulate.a = 0.0
 		card.focus_mode = Control.FOCUS_NONE
-		_style_card(card, info[3])
+		var is_ability := id.begins_with("unlock_")
+		_style_card(card, ABILITY_COLOR if is_ability else info[3])
 		add_child(card)
 		_cards.append(card)
 
 		var icon := TextureRect.new()
-		icon.texture = PixelArt.icon(id)
+		icon.texture = PixelArt.icon(ABILITY_ICON.get(id, id))
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.stretch_mode = TextureRect.STRETCH_SCALE
 		icon.size = Vector2(160, 160)
@@ -105,6 +123,11 @@ func _build(levels: Dictionary) -> void:
 		var name_label := _label(info[0], 52, info[3])
 		var desc := _label(info[1], 34, Color(0.92, 0.92, 0.95))
 		var lvl := _label("NEW!" if level == 0 else "LV %d > %d" % [level, level + 1], 32, Color(1, 0.85, 0.3))
+		if is_ability:
+			lvl = _label("* NEW ABILITY *", 34, ABILITY_COLOR)
+			var tag_glow := card.create_tween().set_loops()
+			tag_glow.tween_property(lvl, "modulate", Color(1.4, 1.4, 1.4), 0.5)
+			tag_glow.tween_property(lvl, "modulate", Color.WHITE, 0.5)
 		var key := _label("[%d]" % (i + 1), 32, Color(0.6, 0.6, 0.7))
 		for pair in [[name_label, 250, 70], [desc, 330, 120], [lvl, 470, 50], [key, 530, 50]]:
 			var l: Label = pair[0]

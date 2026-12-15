@@ -17,7 +17,7 @@ const DIRECTIONS := [
 
 @export var lifetime: float = 2.0
 @export var damage_freq: float = 0.3
-@export var fire_damage: float = 15.0
+@export var fire_damage: float = 10.0
 
 @onready var sprite = $AnimatedSprite2D
 
@@ -73,9 +73,18 @@ func _fade_out() -> void:
 	tween.tween_property(self, "scale", scale * 1.15, 0.35)
 	tween.chain().tween_callback(queue_free)
 
+## Last time each enemy was burned (instance id -> msec). A big enemy standing in
+## many flames at once is still only burned once per tick.
+static var _last_burn := {}
+
 func _on_damage_timer_timeout():
+	var now := Time.get_ticks_msec()
 	for target in targets.duplicate():
 		if is_instance_valid(target) and not target.get("is_dead"):
+			var id: int = target.get_instance_id()
+			if now - int(_last_burn.get(id, -100000)) < int(damage_freq * 900.0):
+				continue
+			_last_burn[id] = now
 			target.take_damage(fire_damage)
 		else:
 			targets.erase(target)

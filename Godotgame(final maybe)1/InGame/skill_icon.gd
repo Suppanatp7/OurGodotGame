@@ -13,6 +13,7 @@ const FONT := preload("res://sprite/font/VCR_OSD_MONO_1.001.ttf")
 @export var cooldown_total_property: StringName = &"fire_skill_cooldown"
 @export var ready_property: StringName = &"can_use_fire_skill"
 @export var pixel_art := false   # small code-drawn icon: scale with nearest filtering
+@export var locked_property: StringName = &""   # if set and true: shown with a padlock
 
 ## Object the cooldown properties are read from. Defaults to the player that owns the HUD.
 var source: Object
@@ -21,6 +22,8 @@ var player
 var _shade: ColorRect
 var _seconds: Label
 var _was_ready := true
+var _lock: TextureRect
+var _was_locked := false
 
 func _ready():
 	player = source if source else owner
@@ -72,6 +75,16 @@ func _ready():
 	_seconds.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_seconds)
 
+	_lock = TextureRect.new()
+	_lock.texture = PixelArt.icon("lock")
+	_lock.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_lock.stretch_mode = TextureRect.STRETCH_SCALE
+	_lock.size = Vector2(56, 56)
+	_lock.position = (size - _lock.size) / 2 - Vector2(0, 6)
+	_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lock.hide()
+	add_child(_lock)
+
 	var key := _make_label(26)
 	key.text = key_hint
 	key.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -106,6 +119,20 @@ func _process(_delta):
 	else:
 		_seconds.text = str(ceili(left))
 
+	var locked: bool = locked_property != &"" and bool(player.get(locked_property))
+	_lock.visible = locked
+	if locked:
+		_shade.position = Vector2.ZERO
+		_shade.size = size
+		_seconds.text = ""
+		modulate = Color(0.55, 0.55, 0.6)
+		_was_locked = true
+		return
+	if _was_locked:   # just unlocked: big pop
+		_was_locked = false
+		var pop := create_tween()
+		pop.tween_property(self, "scale", Vector2(1.45, 1.45), 0.15)
+		pop.tween_property(self, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var is_ready: bool = player.get(ready_property)
 	modulate = Color.WHITE if is_ready else Color(0.75, 0.75, 0.75)
 	if is_ready and not _was_ready:

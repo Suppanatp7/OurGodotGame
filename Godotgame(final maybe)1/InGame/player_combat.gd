@@ -16,18 +16,18 @@ class_name PlayerCombat extends Node2D
 @export var sword_damage: float = 26.0
 @export var sword_range: float = 165.0
 @export var sword_arc_deg: float = 110.0
-@export var sword_cooldown: float = 0.28
-@export var combo_window: float = 0.65
+@export var sword_cooldown: float = 1.0
+@export var combo_window: float = 1.7   # must be longer than the cooldown
 
 @export_group("Chain Lightning (E)")
-@export var lightning_cooldown: float = 8.0
+@export var lightning_cooldown: float = 10.0
 @export var lightning_damage: float = 55.0
 @export var lightning_jumps: int = 4
 @export var lightning_range: float = 800.0
 @export var lightning_jump_range: float = 420.0
 
 @export_group("Shadow Blink (F)")
-@export var blink_cooldown: float = 6.0
+@export var blink_cooldown: float = 5.0
 @export var blink_distance: float = 430.0
 @export var blink_damage: float = 45.0
 @export var blink_width: float = 70.0     # how close to the path an enemy must be
@@ -50,6 +50,13 @@ var blink_dmg_mult := 1.0
 var lightning_cooldown_left := 0.0
 var radiant_cooldown_left := 0.0
 var blink_cooldown_left := 0.0
+var sword_cooldown_total := 1.0
+var lightning_locked: bool:
+	get: return not p.has_ability("lightning")
+var blink_locked: bool:
+	get: return not p.has_ability("blink")
+var radiant_locked: bool:
+	get: return not p.has_ability("radiant")
 var blink_cooldown_total: float:
 	get: return blink_cooldown * blink_cd_mult
 var can_use_blink: bool:
@@ -72,8 +79,15 @@ var _combo_timer := 0.0
 var _swinging := false
 var _swing_dir := 1.0
 
+var _bars: Node2D
+
 func _ready():
 	p = get_parent()
+	# Two thin bars under the feet while the sword / shot recharge.
+	_bars = Node2D.new()
+	_bars.z_index = 8
+	_bars.draw.connect(_draw_bars)
+	add_child(_bars)
 	_sword_pivot = Node2D.new()
 	_sword_pivot.position = Vector2(0, 18)
 	add_child(_sword_pivot)
@@ -101,23 +115,24 @@ func _physics_process(delta):
 		var rest := aim.angle() + 0.9 * (1.0 if aim.x >= 0.0 else -1.0)
 		_sword_pivot.rotation = lerp_angle(_sword_pivot.rotation, rest, minf(1.0, delta * 14.0))
 	z_index = -1 if aim.y < -0.3 else 1   # behind the body when aiming up
+	_bars.queue_redraw()
 	if Input.is_action_pressed("attack") and _sword_cd <= 0.0 and not p.is_dashing:
 		swing()
 
 func _input(event):
 	if not p.is_alive or get_tree().paused:
 		return
-	if event.is_action_pressed("ability_e"):
+	if event.is_action_pressed("ability_e") and p.has_ability("lightning"):
 		if can_use_lightning:
 			cast_lightning()
 		else:
 			_not_ready()
-	if event.is_action_pressed("ability_f"):
+	if event.is_action_pressed("ability_f") and p.has_ability("blink"):
 		if can_use_blink:
 			cast_blink()
 		else:
 			_not_ready()
-	if event.is_action_pressed("ability_r"):
+	if event.is_action_pressed("ability_r") and p.has_ability("radiant"):
 		if can_use_radiant:
 			cast_radiant()
 		else:
@@ -125,6 +140,20 @@ func _input(event):
 
 func _not_ready() -> void:
 	Fx.play_sound(p.get_parent(), Fx.synth("clang"), 0.6, -14.0)
+
+func _draw_bars() -> void:
+	var rows := [
+		[_sword_cd, sword_cooldown_total, Color(0.6, 0.95, 1.0)],
+		[p.shot_cooldown_left, p.shot_cooldown_total, Color(0.4, 0.6, 1.0)],
+	]
+	var y := 62.0
+	for row in rows:
+		var left: float = row[0]
+		if left > 0.0:
+			var ratio := 1.0 - clampf(left / maxf(row[1], 0.01), 0.0, 1.0)
+			_bars.draw_rect(Rect2(-36, y, 72, 7), Color(0, 0, 0, 0.6))
+			_bars.draw_rect(Rect2(-35, y + 1, 70 * ratio, 5), row[2])
+		y += 10.0
 
 # ---------------------------------------------------------------- shadow blink
 func cast_blink() -> void:
@@ -241,7 +270,8 @@ func swing() -> void:
 	_combo = _combo + 1 if _combo_timer > 0.0 and _combo < 3 else 1
 	_combo_timer = combo_window
 	var finisher := _combo == 3
-	_sword_cd = sword_cooldown * p.fire_rate_mult * (1.6 if finisher else 1.0)
+	_sword_cd = sword_cooldown * p.fire_rate_mult * (1.4 if finisher else 1.0)
+	sword_cooldown_total = _sword_cd
 	var aim := p.aim_direction()
 	var reach := sword_range * sword_reach_mult * (1.2 if finisher else 1.0)
 	var arc := deg_to_rad(sword_arc_deg * (1.25 if finisher else 1.0))

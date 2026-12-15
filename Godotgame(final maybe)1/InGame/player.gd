@@ -15,14 +15,14 @@ const MASK_DASH := 1
 @onready var Fireskill_sound = $FireskillSound
 @export var speed: float = 1000.0
 @export var healthMax: float = 500
-@export var shoot_cooldown: float = 0.35  # min time between M1 shots (was 0.1 = boss melted too fast)
-@export var fire_skill_cooldown: float = 20.0
+@export var shoot_cooldown: float = 2.0   # right-click shot
+@export var fire_skill_cooldown: float = 40.0
 @export var hurt_iframes: float = 0.5  # invulnerable briefly after taking a hit
 
 @export_group("Dash")
 @export var dash_speed: float = 2600.0
 @export var dash_time: float = 0.15
-@export var dash_cooldown: float = 0.8
+@export var dash_cooldown: float = 3.0
 @export var dash_extra_iframes: float = 0.1  # invulnerable a bit after the dash ends
 
 @export_group("Pickups")
@@ -116,11 +116,12 @@ func _ready() -> void:
 
 	combat = PlayerCombat.new()
 	add_child(combat)
-	_add_ability_icon("E", PixelArt.icon("storm"), 180, &"lightning_cooldown_left", &"lightning_cooldown_total", &"can_use_lightning")
-	_add_ability_icon("R", PixelArt.icon("radiance"), 320, &"radiant_cooldown_left", &"radiant_cooldown_total", &"can_use_radiant")
-	_add_ability_icon("F", PixelArt.icon("blink"), 460, &"blink_cooldown_left", &"blink_cooldown_total", &"can_use_blink")
+	_add_ability_icon("E", PixelArt.icon("storm"), 180, &"lightning_cooldown_left", &"lightning_cooldown_total", &"can_use_lightning", &"lightning_locked")
+	_add_ability_icon("R", PixelArt.icon("radiance"), 320, &"radiant_cooldown_left", &"radiant_cooldown_total", &"can_use_radiant", &"radiant_locked")
+	_add_ability_icon("F", PixelArt.icon("blink"), 460, &"blink_cooldown_left", &"blink_cooldown_total", &"can_use_blink", &"blink_locked")
+	$HUD/FireSkillIcon.locked_property = &"fire_locked"
 
-func _add_ability_icon(key: String, tex: Texture2D, x: float, left: StringName, total: StringName, ready_prop: StringName) -> void:
+func _add_ability_icon(key: String, tex: Texture2D, x: float, left: StringName, total: StringName, ready_prop: StringName, locked_prop: StringName = &"") -> void:
 	var icon := Control.new()
 	icon.set_script(preload("res://InGame/skill_icon.gd"))
 	icon.position = Vector2(x, 920)
@@ -131,6 +132,7 @@ func _add_ability_icon(key: String, tex: Texture2D, x: float, left: StringName, 
 	icon.cooldown_left_property = left
 	icon.cooldown_total_property = total
 	icon.ready_property = ready_prop
+	icon.locked_property = locked_prop
 	icon.source = combat
 	$HUD.add_child(icon)
 
@@ -197,7 +199,7 @@ func _input(event):
 		return
 	if event.is_action_pressed("dash") and can_dash:
 		start_dash()
-	if event.is_action_pressed("fireSkill") and can_use_fire_skill:
+	if event.is_action_pressed("fireSkill") and can_use_fire_skill and has_ability("fire"):
 		fire_skill_shooted()
 
 # ---------------------------------------------------------------- dash
@@ -280,6 +282,8 @@ func shoot():
 	_shoot_animation(dir)
 
 	var cooldown := shoot_cooldown * fire_rate_mult * (0.5 if rapid_fire_left > 0.0 else 1.0)
+	shot_cooldown_total = cooldown
+	shot_ready_msec = Time.get_ticks_msec() + int(cooldown * 1000.0)
 	await get_tree().create_timer(cooldown).timeout
 	can_shoot = true
 
@@ -510,8 +514,25 @@ static func _heartbeat_sound() -> AudioStreamWAV:
 	return _heartbeat_stream
 
 # ---------------------------------------------------------------- upgrades
+## Abilities (Q fire, E lightning, F blink, R radiant) start locked except the one
+## picked before the run; the others are unlocked by "unlock_<name>" cards.
+## They are stored in upgrade_levels, so they carry over to the next level.
+func has_ability(ability: String) -> bool:
+	return upgrade_levels.get("unlock_" + ability, 0) > 0
+
+var fire_locked: bool:
+	get: return not has_ability("fire")
+
+var shot_cooldown_total := 1.0
+var shot_ready_msec := 0
+var shot_cooldown_left: float:
+	get: return maxf(0.0, (shot_ready_msec - Time.get_ticks_msec()) / 1000.0)
+
 func apply_upgrade(id: String, quiet: bool = false) -> void:
 	upgrade_levels[id] = upgrade_levels.get(id, 0) + 1
+	if id.begins_with("unlock_") and not quiet:
+		Fx.float_text(get_parent(), global_position + Vector2(0, -110), "NEW ABILITY!", Color(0.8, 0.6, 1.0))
+		Fx.burst(get_parent(), global_position, Color(0.8, 0.6, 1.0), 24, 380.0, 0.6)
 	match id:
 		"damage": damage_mult *= 1.3
 		"firerate": fire_rate_mult *= 0.85

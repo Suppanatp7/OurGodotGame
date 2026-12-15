@@ -16,7 +16,10 @@ const STEPS := [
 	["R", "RADIANT BURST - YOUR ULTIMATE", ["ability_r"]],
 ]
 
+const ABILITY_OF := {"fireSkill": "fire", "ability_e": "lightning", "ability_f": "blink", "ability_r": "radiant"}
+
 var _step := 0
+var _steps: Array = []
 var _panel: PanelContainer
 var _key: Label
 var _text: Label
@@ -24,6 +27,11 @@ var _advancing := false
 
 func _ready():
 	layer = 6
+	var player := get_tree().get_first_node_in_group("player")
+	for step in STEPS:
+		var ability: String = ABILITY_OF.get(step[2][0], "")
+		if ability == "" or (player and player.has_ability(ability)):
+			_steps.append(step)
 	_panel = PanelContainer.new()
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.05, 0.05, 0.08, 0.85)
@@ -55,8 +63,8 @@ func _label(size: int, color: Color) -> Label:
 	return l
 
 func _show_step() -> void:
-	_key.text = STEPS[_step][0]
-	_text.text = STEPS[_step][1]
+	_key.text = _steps[_step][0]
+	_text.text = _steps[_step][1]
 	_panel.reset_size()
 	_panel.position = Vector2((1920 - _panel.size.x) / 2, 1080)
 	_panel.modulate.a = 0.0
@@ -67,7 +75,7 @@ func _show_step() -> void:
 func _unhandled_input(event):
 	if _advancing or get_tree().paused:
 		return
-	for action in STEPS[_step][2]:
+	for action in _steps[_step][2]:
 		if event.is_action_pressed(action):
 			_complete_step()
 			return
@@ -83,7 +91,7 @@ func _complete_step() -> void:
 		_key.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 		_step += 1
 		_advancing = false
-		if _step >= STEPS.size():
+		if _step >= _steps.size():
 			GameStats.tutorial_done = true
 			GameStats.save_data()
 			queue_free()

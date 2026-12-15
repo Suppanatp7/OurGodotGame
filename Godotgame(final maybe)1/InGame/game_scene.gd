@@ -67,6 +67,10 @@ func _enter_tree():
 func _ready():
 	if level > 1:
 		_restore_player.call_deferred()
+	else:
+		var player := get_tree().get_first_node_in_group("player")
+		if player:
+			player.apply_upgrade("unlock_" + GameStats.start_ability, true)
 	Jukebox.play("dungeon" if level == 1 else "crypt", 1.5)
 	add_child(PauseMenu.new())
 	if level == 1 and not GameStats.tutorial_done:
@@ -197,7 +201,7 @@ func _offer_upgrade() -> void:
 	if game_ended:
 		return
 	var player := get_tree().get_first_node_in_group("player")
-	var choices := UpgradeMenu.roll_choices(player.upgrade_levels if player else {})
+	var choices := UpgradeMenu.roll_choices(player.upgrade_levels if player else {}, 3, current_wave + 1, level)
 	if player == null or choices.is_empty() or not player.is_alive:
 		get_tree().create_timer(wave_break, false).timeout.connect(_start_wave.bind(current_wave + 1))
 		return
