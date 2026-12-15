@@ -13,6 +13,13 @@
 [ext_resource type="PackedScene" uid="uid://bebd4kyv62keu" path="res://InGame/time_label.tscn" id="11_s1dvf"]
 [ext_resource type="FontFile" uid="uid://bgdg1jjdrwugx" path="res://sprite/font/VCR_OSD_MONO_1.001.ttf" id="12_p5gml"]
 [ext_resource type="AudioStream" uid="uid://cxx364lcrsnvw" path="res://sprite/Audio/fireskillsound.mp3" id="13_q645e"]
+[ext_resource type="Script" path="res://InGame/shake_camera.gd" id="14_shake"]
+[ext_resource type="Script" path="res://InGame/skill_icon.gd" id="15_skicon"]
+[ext_resource type="Texture2D" uid="uid://bhfgd0bvoekhe" path="res://sprite/Player/skills/fireskill.png" id="16_fireicon"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fireicon"]
+atlas = ExtResource("16_fireicon")
+region = Rect2(0, 0, 682, 682)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_8m25p"]
 atlas = ExtResource("2_c2nkv")
@@ -371,8 +378,20 @@ shape = SubResource("CircleShape2D_88lby")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1110084664]
 limit_smoothed = true
+script = ExtResource("14_shake")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1900000001]
+
+[node name="FireSkillIcon" type="Control" parent="HUD" unique_id=1900000002]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 40.0
+offset_top = 920.0
+offset_right = 160.0
+offset_bottom = 1040.0
+mouse_filter = 2
+script = ExtResource("15_skicon")
+icon_texture = SubResource("AtlasTexture_fireicon")
 
 [node name="healthBar" parent="HUD" unique_id=451837103 instance=ExtResource("8_gcwlw")]
 anchors_preset = 0

@@ -72,11 +72,14 @@ func take_damage(damage):
 	if is_dead:
 		return
 	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
+	Fx.flash(sprite, Fx.COLOR_BOSS_HIT)
+	Fx.damage_number(get_parent(), global_position, damage, Fx.COLOR_BOSS_HIT)
 	if currentHealth <= 0.0:
 		die()
 
 func die():
 	is_dead = true
+	Fx.shake(get_tree(), 0.8)
 	var game = get_parent()
 	if game != null and game.has_method("on_enemy_died"):
 		game.on_enemy_died()

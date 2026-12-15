@@ -11,6 +11,8 @@ var parent
 var health: float
 
 func _ready():
+	mouse_filter = Control.MOUSE_FILTER_IGNORE  # never block clicks / the crosshair
+	damageBar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent = get_parent()
 	if not ("currentHealth" in parent):
 		parent = owner

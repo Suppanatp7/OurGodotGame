@@ -56,6 +56,8 @@ func take_damage(damage):
 	if is_dead:
 		return
 	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
+	Fx.flash(sprite)
+	Fx.damage_number(get_parent(), global_position, damage, Fx.COLOR_ENEMY_HIT)
 	if _has_player():
 		var knockback_direction = (global_position - player.global_position).normalized()#boucne
 		velocity = knockback_direction * knockback_strength#boucne
@@ -72,6 +74,7 @@ func die():
 	if hitbox:
 		hitbox.set_deferred("monitoring", false)
 	sprite.play("enemydied")
+	Fx.shake(get_tree(), 0.2)
 	var game = get_parent()
 	if game != null and game.has_method("on_enemy_died"):
 		game.on_enemy_died()

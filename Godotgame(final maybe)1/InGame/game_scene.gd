@@ -10,6 +10,7 @@ const CLEAR_SCENE := "res://InGame/GameClearScene.tscn"
 var game_ended := false
 
 func _ready():
+	add_child(PauseMenu.new())
 	check_enemies()
 
 func living_enemy_count() -> int:

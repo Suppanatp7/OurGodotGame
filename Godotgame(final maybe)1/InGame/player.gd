@@ -9,7 +9,7 @@ const TIME_OUT_SCENE := "res://InGame/time_out_scene.tscn"
 @onready var Fireskill_sound = $FireskillSound
 @export var speed: float = 1000.0
 @export var healthMax: float = 500
-@export var shoot_cooldown: float = 0.1
+@export var shoot_cooldown: float = 0.35  # min time between M1 shots (was 0.1 = boss melted too fast)
 @export var fire_skill_cooldown: float = 20.0
 @onready var currentHealth: float = healthMax
 @onready var player = $AnimatedSprite2D
@@ -19,11 +19,20 @@ const TIME_OUT_SCENE := "res://InGame/time_out_scene.tscn"
 var last_direction = Vector2.DOWN
 var is_alive: bool = true
 var can_shoot: bool = true
-var can_use_fire_skill: bool = true  # separate from can_shoot so the skill cooldown doesn't block normal attacks
+# Fire skill has its own cooldown so it never blocks normal attacks. Read by the HUD icon.
+var fire_cooldown_left: float = 0.0
+var casting_fire: bool = false
+var can_use_fire_skill: bool:
+	get:
+		return is_alive and not casting_fire and fire_cooldown_left <= 0.0
 
 func _ready() -> void:
 	timeToLive.timeout.connect(on_game_timer_timeout)
 	timeToLive.start()
+	Fx.set_crosshair(true)  # custom high-contrast crosshair for mouse aiming
+
+func _exit_tree() -> void:
+	Fx.set_crosshair(false)
 
 func _physics_process(_delta):
 	if not is_alive:
@@ -66,11 +75,16 @@ func _input(event):
 	if event.is_action_released("fireSkill") and can_use_fire_skill:
 		fire_skill_shooted()
 
+# Aim at the mouse; fall back to the facing direction if the cursor is on top of the player.
+func aim_direction() -> Vector2:
+	var to_mouse := get_global_mouse_position() - global_position
+	return to_mouse.normalized() if to_mouse.length() > 4.0 else last_direction
+
 func shoot():
 	can_shoot = false
 	var bullet = bullet_scene.instantiate()
 	bullet.position = position
-	bullet.direction = last_direction
+	bullet.direction = aim_direction()
 	get_parent().add_child(bullet)
 	shoot_sound.play()
 
@@ -83,6 +97,9 @@ func take_damage(damage):
 	if not is_alive:
 		return
 	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
+	Fx.flash(player, Fx.COLOR_PLAYER_HIT, 0.25)
+	Fx.damage_number(get_parent(), global_position, damage, Fx.COLOR_PLAYER_HIT)
+	Fx.shake(get_tree(), 0.45)
 	if currentHealth <= 0.0:
 		die()
 
@@ -104,12 +121,14 @@ func timer_left_to_live():
 	var second = int(timeToLive.time_left) % 60
 	return [minute, second]
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	label.text = "%02d:%02d" % timer_left_to_live()
+	if fire_cooldown_left > 0.0:
+		fire_cooldown_left = maxf(fire_cooldown_left - delta, 0.0)
 
 # Fire skill
 func fire_skill_shooted():
-	can_use_fire_skill = false
+	casting_fire = true
 	Fireskill_sound.play()
 	var player_velocity = velocity
 	velocity = Vector2.ZERO
@@ -120,12 +139,13 @@ func fire_skill_shooted():
 	get_tree().paused = false
 	set_process_input(true)
 
+	casting_fire = false
 	if not is_alive:
 		return
 	velocity = player_velocity # Restore player's velocity
 	FireSkill.spawn_ring(fire_scene, position, get_parent())
-	await get_tree().create_timer(fire_skill_cooldown, false).timeout
-	can_use_fire_skill = true
+	Fx.shake(get_tree(), 0.4)
+	fire_cooldown_left = fire_skill_cooldown
 
 # Time out and game over
 func on_game_timer_timeout():

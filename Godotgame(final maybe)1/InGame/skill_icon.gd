@@ -1,0 +1,81 @@
+extends Control
+
+## HUD icon for the fire skill. A dark overlay drains away as the cooldown recharges,
+## the seconds left are shown in the middle, and the icon pulses when it's ready.
+## Reads fire_skill_cooldown / fire_cooldown_left from the player (the scene owner).
+
+const FONT := preload("res://sprite/font/VCR_OSD_MONO_1.001.ttf")
+
+@export var icon_texture: Texture2D
+@export var key_hint: String = "RMB"
+
+var player
+var _shade: ColorRect
+var _seconds: Label
+var _was_ready := true
+
+func _ready():
+	player = owner
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pivot_offset = size / 2
+
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.55)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+
+	var icon := TextureRect.new()
+	icon.texture = icon_texture
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(icon)
+
+	_shade = ColorRect.new()
+	_shade.color = Color(0, 0, 0, 0.7)
+	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_shade)
+
+	_seconds = _make_label(48)
+	_seconds.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_seconds.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	add_child(_seconds)
+
+	var key := _make_label(26)
+	key.text = key_hint
+	key.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	key.offset_top = 0
+	key.offset_bottom = 32
+	add_child(key)
+
+func _make_label(font_size: int) -> Label:
+	var label := Label.new()
+	label.add_theme_font_override("font", FONT)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 8)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+func _process(_delta):
+	if not is_instance_valid(player):
+		return
+	var total: float = maxf(player.fire_skill_cooldown, 0.001)
+	var left: float = player.fire_cooldown_left
+	var ratio := clampf(left / total, 0.0, 1.0)
+
+	# Overlay shrinks from the top down as the skill recharges.
+	_shade.position = Vector2(0, size.y * (1.0 - ratio))
+	_shade.size = Vector2(size.x, size.y * ratio)
+	_seconds.text = str(ceili(left)) if left > 0.0 else ""
+
+	var is_ready: bool = player.can_use_fire_skill
+	modulate = Color.WHITE if is_ready else Color(0.75, 0.75, 0.75)
+	if is_ready and not _was_ready:
+		var tween := create_tween()
+		tween.tween_property(self, "scale", Vector2(1.2, 1.2), 0.1)
+		tween.tween_property(self, "scale", Vector2.ONE, 0.15)
+	_was_ready = is_ready
