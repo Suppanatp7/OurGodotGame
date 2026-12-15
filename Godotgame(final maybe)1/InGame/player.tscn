@@ -386,9 +386,9 @@ layer = 2
 [node name="DashIcon" type="Control" parent="HUD" unique_id=1900000003]
 layout_mode = 3
 anchors_preset = 0
-offset_left = 180.0
+offset_left = 460.0
 offset_top = 920.0
-offset_right = 300.0
+offset_right = 580.0
 offset_bottom = 1040.0
 mouse_filter = 2
 script = ExtResource("15_skicon")
@@ -408,6 +408,7 @@ offset_bottom = 1040.0
 mouse_filter = 2
 script = ExtResource("15_skicon")
 icon_texture = SubResource("AtlasTexture_fireicon")
+key_hint = "Q"
 
 [node name="healthBar" parent="HUD" unique_id=451837103 instance=ExtResource("8_gcwlw")]
 anchors_preset = 0

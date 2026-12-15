@@ -118,6 +118,46 @@ static func burst(world: Node, global_pos: Vector2, color: Color, amount: int = 
 	p.finished.connect(p.queue_free)
 
 ## Fire-and-forget sound that frees itself.
+## Small synthesized sound effects (no audio files), cached:
+##   "whoosh" sword swing, "zap" lightning, "holy" radiant burst, "clang" bullet cut
+static var _synth := {}
+static func synth(kind: String) -> AudioStreamWAV:
+	if _synth.has(kind):
+		return _synth[kind]
+	var rate := 22050
+	var length: float = {"whoosh": 0.2, "zap": 0.35, "holy": 1.1, "clang": 0.25}.get(kind, 0.2)
+	var n := int(rate * length)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind)
+	var smooth := 0.0
+	for i in n:
+		var t := float(i) / rate
+		var u := t / length
+		var v := 0.0
+		match kind:
+			"whoosh":   # filtered noise swelling then fading
+				smooth = lerpf(smooth, rng.randf_range(-1, 1), 0.12 + 0.3 * u)
+				v = smooth * sin(PI * u) * 1.6
+			"zap":      # crackling buzz
+				var buzz := signf(sin(TAU * (90.0 + 400.0 * (1.0 - u)) * t))
+				v = (buzz * 0.4 + rng.randf_range(-1, 1) * 0.6) * pow(1.0 - u, 2.0) * (0.6 + 0.4 * float(rng.randf() < 0.7))
+			"holy":     # bright chord with a soft attack
+				for f in [523.25, 659.25, 783.99, 1046.5]:
+					v += sin(TAU * f * t) * 0.22
+				v += rng.randf_range(-1, 1) * 0.15 * exp(-t * 10.0)
+				v *= minf(t * 30.0, 1.0) * exp(-t * 2.8)
+			"clang":    # metallic ping
+				v = (sin(TAU * 1250.0 * t) * 0.5 + sin(TAU * 1870.0 * t) * 0.35 + sin(TAU * 2930.0 * t) * 0.2) * exp(-t * 18.0)
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 26000.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.data = data
+	_synth[kind] = wav
+	return wav
+
 static func play_sound(world: Node, stream: AudioStream, pitch: float = 1.0, volume_db: float = 0.0) -> void:
 	if not is_instance_valid(world) or not world.is_inside_tree() or stream == null:
 		return

@@ -9,12 +9,13 @@ const MAIN_MENU := "res://InGame/main_menu.tscn"
 const DIFF_COLORS := [Color(0.45, 0.9, 0.45), Color(0.95, 0.85, 0.3), Color(1.0, 0.35, 0.3)]
 const CONTROLS := [
 	[["W", "A", "S", "D"], "MOVE"],
-	[["LEFT CLICK"], "SHOOT"],
-	[["RIGHT CLICK"], "FIRE SKILL"],
+	[["LEFT CLICK"], "SWORD"],
+	[["RIGHT CLICK"], "SHOOT"],
 	[["SPACE", "SHIFT"], "DASH"],
-	[["1", "2", "3"], "PICK UPGRADE"],
+	[["Q"], "FIRE RING"],
+	[["E"], "LIGHTNING"],
+	[["R"], "RADIANT BURST"],
 	[["ESC"], "PAUSE"],
-	[["F11"], "FULLSCREEN"],
 ]
 
 @onready var button_click_sound = $ButtonClickSound

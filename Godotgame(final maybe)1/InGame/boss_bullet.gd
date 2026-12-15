@@ -44,6 +44,10 @@ func _on_body_entered(body):
 func burn() -> void:
 	_despawn(Color(1.0, 0.55, 0.15), 1.0)
 
+## Cut by the sword / wiped by Radiant Burst.
+func cut() -> void:
+	_despawn(Color(0.8, 0.95, 1.0), 0.9)
+
 func _despawn(color: Color, size: float) -> void:
 	if _spent:
 		return

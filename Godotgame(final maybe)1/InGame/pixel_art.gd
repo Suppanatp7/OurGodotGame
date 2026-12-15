@@ -463,6 +463,59 @@ static func dust_texture() -> Texture2D:
 		c.ellipse(3, 3, 1.5, 1.2, Color(0.95, 0.93, 0.9, 0.9))
 		return c.tex())
 
+# ---------------------------------------------------------------- player sword
+## The hero's sword, pointing right, grip at the left edge (pivot there).
+static func sword_texture() -> Texture2D:
+	return _cached("sword", func():
+		var c := Canvas.new(36, 11)
+		var steel := Color(0.82, 0.88, 0.96)
+		var edge := Color(0.55, 0.95, 1.0)      # the blade glows with light
+		c.rect(0, 4, 6, 3, Color(0.35, 0.22, 0.14))      # grip
+		c.px(1, 5, Color(0.5, 0.33, 0.2))
+		c.px(4, 5, Color(0.5, 0.33, 0.2))
+		c.ball(0.5, 5.5, 1.6, 1.6, Color(0.85, 0.7, 0.25))   # pommel
+		c.rect(6, 1, 3, 9, Color(0.85, 0.7, 0.25))       # crossguard
+		c.px(7, 5, Color(0.4, 0.9, 1.0))                  # gem
+		c.rect(9, 3, 23, 5, steel)                        # blade
+		c.rect(9, 3, 23, 1, steel.lightened(0.4))
+		c.rect(9, 7, 23, 1, steel.darkened(0.25))
+		c.rect(10, 5, 20, 1, edge)                        # glowing fuller
+		for i in 3:                                       # tip
+			c.rect(32 + i, 4 + i / 2, 1, 3 - i, steel)
+		c.px(35, 5, edge)
+		c.outline(OUTLINE)
+		return c.tex())
+
+## Crescent slash, 5 frames sweeping clockwise and fading. Faces right.
+static func slash_frames() -> SpriteFrames:
+	return _cached("slash", func():
+		var frames := []
+		for f in 5:
+			var c := Canvas.new(48, 48)
+			var t := f / 4.0
+			var start := -1.15 + t * 0.5
+			var finish := start + 1.4 + t * 0.9
+			for y in 48:
+				for x in 48:
+					var v := Vector2(x + 0.5 - 24.0, y + 0.5 - 24.0)
+					var d := v.length()
+					var a := v.angle()
+					if a < start or a > finish:
+						continue
+					var along := (a - start) / (finish - start)       # 0 tail .. 1 head
+					var thick := 2.0 + 6.0 * along
+					var r := 21.0
+					if d > r or d < r - thick:
+						continue
+					var inner := (r - d) / thick
+					var col := Color(0.75, 0.97, 1.0).lerp(Color(0.35, 0.75, 1.0), inner)
+					col.a = (0.25 + 0.75 * along) * (1.0 - t * 0.85)
+					if d > r - 1.5:
+						col = Color(1, 1, 1, col.a)
+					c.px(x, y, col)
+			frames.append(c.tex())
+		return _frames({"default": [30, false, frames]}))
+
 # ---------------------------------------------------------------- upgrade icons
 static func icon(id: String) -> Texture2D:
 	return _cached("icon_" + id, func(): return _draw_icon(id))
@@ -470,16 +523,38 @@ static func icon(id: String) -> Texture2D:
 static func _draw_icon(id: String) -> Texture2D:
 	var c := Canvas.new(16, 16)
 	match id:
-		"damage":
-			c.line(4, 11, 12, 3, Color(0.85, 0.88, 0.95), 2)
-			c.line(3, 9, 7, 13, Color(0.9, 0.7, 0.2), 2)
-			c.rect(2, 13, 2, 2, Color(0.6, 0.35, 0.15))
-			c.px(12, 3, Color(1, 1, 1))
-		"firerate":
-			var y := Color(1.0, 0.9, 0.25)
-			c.line(10, 1, 5, 8, y, 2)
-			c.line(5, 8, 10, 8, y, 2)
-			c.line(10, 8, 6, 15, y, 2)
+		"damage":   # a sharp glowing shot
+			c.line(1, 14, 8, 7, Color(0.4, 0.7, 1.0, 0.6), 2)
+			c.ball(10, 5, 3.5, 3.5, Color(0.55, 0.85, 1.0))
+			c.px(9, 4, Color(1, 1, 1))
+			c.line(13, 1, 15, 0, Color(1, 1, 1))
+			c.line(14, 3, 15, 3, Color(1, 1, 1))
+		"firerate": # stopwatch
+			c.ring(8, 9, 6.5, 2.0, Color(1.0, 0.85, 0.25))
+			c.ellipse(8, 9, 4.6, 4.6, Color(0.95, 0.95, 0.9))
+			c.rect(7, 1, 3, 2, Color(1.0, 0.85, 0.25))
+			c.line(8, 9, 8, 5, Color(0.1, 0.1, 0.1))
+			c.line(8, 9, 11, 10, Color(0.85, 0.2, 0.2))
+		"sword":
+			c.line(3, 13, 13, 3, Color(0.82, 0.88, 0.96), 2)
+			c.line(5, 11, 12, 4, Color(0.55, 0.95, 1.0))
+			c.line(2, 10, 6, 14, Color(0.85, 0.7, 0.25), 2)
+			c.rect(1, 14, 2, 2, Color(0.45, 0.28, 0.16))
+			c.px(14, 2, Color(1, 1, 1))
+		"storm":    # forked lightning
+			var b := Color(0.55, 0.85, 1.0)
+			c.line(11, 0, 6, 7, b, 2)
+			c.line(6, 7, 10, 8, b, 2)
+			c.line(10, 8, 4, 15, b, 2)
+			c.line(8, 10, 13, 13, Color(0.85, 0.95, 1.0))
+			c.px(10, 8, Color(1, 1, 1))
+		"radiance": # sun burst
+			var g := Color(1.0, 0.88, 0.45)
+			for k in 8:
+				var a := k * PI / 4.0
+				c.line(8 + cos(a) * 4, 8 + sin(a) * 4, 8 + cos(a) * 7.5, 8 + sin(a) * 7.5, g)
+			c.ball(8, 8, 3.8, 3.8, Color(1.0, 0.95, 0.7))
+			c.px(7, 7, Color(1, 1, 1))
 		"split":
 			for p in [Vector2(3, 4), Vector2(8, 2), Vector2(13, 4)]:
 				c.line(8, 14, p.x, p.y, Color(0.4, 0.6, 0.9))

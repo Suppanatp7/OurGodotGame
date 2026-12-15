@@ -78,6 +78,7 @@ var speed_mult := 1.0
 var fire_damage_mult := 1.0
 var lifesteal := 0.0
 var _orbit: OrbitBlades
+var combat: PlayerCombat   # sword + E / R abilities
 
 # Slowed by mummies
 var _slow_mult := 1.0
@@ -113,6 +114,25 @@ func _ready() -> void:
 	$HUD.add_child(_buff_label)
 	_build_low_hp_warning()
 
+	combat = PlayerCombat.new()
+	add_child(combat)
+	_add_ability_icon("E", PixelArt.icon("storm"), 180, &"lightning_cooldown_left", &"lightning_cooldown_total", &"can_use_lightning")
+	_add_ability_icon("R", PixelArt.icon("radiance"), 320, &"radiant_cooldown_left", &"radiant_cooldown_total", &"can_use_radiant")
+
+func _add_ability_icon(key: String, tex: Texture2D, x: float, left: StringName, total: StringName, ready_prop: StringName) -> void:
+	var icon := Control.new()
+	icon.set_script(preload("res://InGame/skill_icon.gd"))
+	icon.position = Vector2(x, 920)
+	icon.size = Vector2(120, 120)
+	icon.icon_texture = tex
+	icon.pixel_art = true
+	icon.key_hint = key
+	icon.cooldown_left_property = left
+	icon.cooldown_total_property = total
+	icon.ready_property = ready_prop
+	icon.source = combat
+	$HUD.add_child(icon)
+
 func _exit_tree() -> void:
 	Fx.set_crosshair(false)
 
@@ -129,6 +149,10 @@ func _physics_process(delta):
 	if is_dashing:
 		_dash_step(delta)
 		return
+
+	# Right click: hold to keep shooting (left click is the sword, in PlayerCombat)
+	if Input.is_action_pressed("shoot") and can_shoot:
+		shoot()
 
 	var direction = _input_direction()
 
@@ -172,8 +196,6 @@ func _input(event):
 		return
 	if event.is_action_pressed("dash") and can_dash:
 		start_dash()
-	if event.is_action_pressed("shoot") and can_shoot:
-		shoot()
 	if event.is_action_pressed("fireSkill") and can_use_fire_skill:
 		fire_skill_shooted()
 
@@ -464,6 +486,15 @@ func apply_upgrade(id: String, quiet: bool = false) -> void:
 			healthMax += 100.0
 			currentHealth = healthMax
 		"vampire": lifesteal += 4.0
+		"sword":
+			combat.sword_mult *= 1.3
+			combat.sword_reach_mult *= 1.15
+		"storm":
+			combat.lightning_jumps += 2
+			combat.lightning_cd_mult *= 0.8
+		"radiance":
+			combat.radiant_cd_mult *= 0.75
+			combat.radiant_dmg_mult *= 1.4
 		"orbit":
 			if _orbit == null:
 				_orbit = OrbitBlades.new()

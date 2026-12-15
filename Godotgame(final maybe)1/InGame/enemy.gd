@@ -110,6 +110,14 @@ var _busy := 0.0            # seconds left in a special action (casting, fading,
 var _hop_phase := 0.0
 var _pending_number := 0.0  # damage hits in the same frame show one merged number
 var _exploded := false
+var _stun := 0.0            # lightning / radiant burst
+
+## Freeze in place for a moment (still takes knockback).
+func stun(seconds: float) -> void:
+	if is_dead:
+		return
+	_stun = maxf(_stun, seconds)
+	sprite.self_modulate = Color(0.6, 0.85, 1.0)
 
 ## Copy a preset from TYPES onto this enemy. Call before add_child().
 func apply_type(type_name: String) -> void:
@@ -149,6 +157,14 @@ func _physics_process(delta):
 	var to_player: Vector2 = player.global_position - global_position
 	var distance := to_player.length()
 	var dir := to_player.normalized()
+	if _stun > 0.0:
+		_stun -= delta
+		velocity = _knockback
+		_knockback = _knockback.move_toward(Vector2.ZERO, 3000.0 * delta)
+		move_and_slide()
+		if _stun <= 0.0:
+			sprite.self_modulate = Color.WHITE
+		return
 	_busy = maxf(_busy - delta, 0.0)
 	_action_timer -= delta
 

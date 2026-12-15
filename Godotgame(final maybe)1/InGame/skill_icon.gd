@@ -12,6 +12,10 @@ const FONT := preload("res://sprite/font/VCR_OSD_MONO_1.001.ttf")
 @export var cooldown_left_property: StringName = &"fire_cooldown_left"
 @export var cooldown_total_property: StringName = &"fire_skill_cooldown"
 @export var ready_property: StringName = &"can_use_fire_skill"
+@export var pixel_art := false   # small code-drawn icon: scale with nearest filtering
+
+## Object the cooldown properties are read from. Defaults to the player that owns the HUD.
+var source: Object
 
 var player
 var _shade: ColorRect
@@ -19,7 +23,12 @@ var _seconds: Label
 var _was_ready := true
 
 func _ready():
-	player = owner
+	player = source if source else owner
+	if player == null:
+		var node := get_parent()
+		while node and not (node is Player):
+			node = node.get_parent()
+		player = node
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pivot_offset = size / 2
 
@@ -33,8 +42,16 @@ func _ready():
 	icon.texture = icon_texture
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	if pixel_art:
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icon.offset_left = 18
+		icon.offset_top = 14
+		icon.offset_right = -18
+		icon.offset_bottom = -22
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not pixel_art:
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(icon)
 
 	if icon_texture == null and icon_text != "":

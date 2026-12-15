@@ -11,14 +11,17 @@ const CLICK_SOUND := preload("res://sprite/Audio/game-start-6104.mp3")
 
 ## id -> [name, description, max level, card colour]
 const UPGRADES := {
-	"damage":   ["SHARP SHOTS",  "+30% shot damage",                 5, Color(0.85, 0.88, 0.95)],
-	"firerate": ["QUICK HANDS",  "Shoot 15% faster",                 4, Color(1.0, 0.9, 0.25)],
+	"damage":   ["SHARP EDGE",   "+30% damage\n(sword, shots, skills)", 5, Color(0.85, 0.88, 0.95)],
+	"firerate": ["QUICK HANDS",  "Swing and shoot\n15% faster",      4, Color(1.0, 0.9, 0.25)],
 	"split":    ["SPLIT SHOT",   "Shots split in two\non their first hit", 1, Color(0.5, 0.85, 1.0)],
 	"pierce":   ["PIERCING",     "Shots pass through\n+1 enemy",     3, Color(0.95, 0.4, 0.4)],
 	"big":      ["HEAVY ROUNDS", "Bigger shots,\n+15% damage",       3, Color(0.45, 0.75, 1.0)],
 	"speed":    ["SWIFT BOOTS",  "+12% move speed",                  3, Color(0.8, 0.6, 0.4)],
 	"dash":     ["SHADOW STEP",  "Dash cooldown -30%",               2, Color(0.45, 0.9, 1.0)],
-	"inferno":  ["INFERNO",      "Fire skill: -25% cooldown,\n+50% burn damage", 3, Color(1.0, 0.5, 0.15)],
+	"inferno":  ["INFERNO",      "Fire Ring (Q): -25% cooldown,\n+50% burn damage", 3, Color(1.0, 0.5, 0.15)],
+	"sword":    ["SWORD MASTERY", "Sword: +30% damage,\n+15% reach", 3, Color(0.6, 0.95, 1.0)],
+	"storm":    ["STORM CALLER", "Lightning (E): +2 jumps,\n-20% cooldown", 2, Color(0.55, 0.8, 1.0)],
+	"radiance": ["RADIANCE",     "Radiant Burst (R): -25%\ncooldown, +40% damage", 2, Color(1.0, 0.88, 0.5)],
 	"vitality": ["VITALITY",     "+100 max HP\nand full heal",       3, Color(0.95, 0.3, 0.35)],
 	"vampire":  ["BLOODTHIRST",  "Heal 4 HP per kill",               3, Color(0.75, 0.1, 0.2)],
 	"orbit":    ["ORBIT BLADES", "+1 blade circling you",            4, Color(0.75, 0.82, 0.95)],

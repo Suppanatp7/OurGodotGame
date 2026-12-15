@@ -7,9 +7,12 @@ class_name Tutorial extends CanvasLayer
 const FONT := preload("res://sprite/font/VCR_OSD_MONO_1.001.ttf")
 const STEPS := [
 	["WASD", "MOVE", ["move_up", "move_down", "move_left", "move_right"]],
-	["LEFT CLICK", "SHOOT AT THE CURSOR", ["shoot"]],
+	["LEFT CLICK", "SWORD - HOLD FOR A 3-HIT COMBO", ["attack"]],
+	["RIGHT CLICK", "SHOOT AT THE CURSOR", ["shoot"]],
 	["SPACE", "DASH THROUGH ENEMIES AND BULLETS", ["dash"]],
-	["RIGHT CLICK", "FIRE SKILL - ALSO BURNS ENEMY BULLETS", ["fireSkill"]],
+	["Q", "FIRE RING - BURNS ENEMIES AND BULLETS", ["fireSkill"]],
+	["E", "CHAIN LIGHTNING - STUNS A GROUP", ["ability_e"]],
+	["R", "RADIANT BURST - YOUR ULTIMATE", ["ability_r"]],
 ]
 
 var _step := 0
