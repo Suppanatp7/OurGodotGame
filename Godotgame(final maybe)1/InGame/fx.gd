@@ -181,6 +181,31 @@ static func set_crosshair(enabled: bool) -> void:
 		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
 
 ## Adds screen shake (0..1) to every camera in the "camera_shake" group.
+## Slow motion for a moment (real time), e.g. on a boss kill. Always restores
+## normal speed, also if another slow-mo starts meanwhile.
+static var _slowmo_id := 0
+static func slow_motion(tree: SceneTree, time_scale: float, real_seconds: float) -> void:
+	_slowmo_id += 1
+	var id := _slowmo_id
+	Engine.time_scale = time_scale
+	tree.create_timer(real_seconds, true, false, true).timeout.connect(func():
+		if id == _slowmo_id:
+			Engine.time_scale = 1.0)
+
+## An explosion sprite (PixelArt) at a position; frees itself.
+static func explosion(world: Node, global_pos: Vector2, size: float = 1.0) -> void:
+	if not is_instance_valid(world) or not world.is_inside_tree():
+		return
+	var boom := AnimatedSprite2D.new()
+	boom.sprite_frames = PixelArt.explosion_frames()
+	boom.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	boom.scale = Vector2.ONE * 8.0 * size
+	boom.z_index = 30
+	world.add_child(boom)
+	boom.global_position = global_pos
+	boom.play("default")
+	boom.animation_finished.connect(boom.queue_free)
+
 static func shake(tree: SceneTree, amount: float) -> void:
 	if tree:
 		tree.call_group("camera_shake", "add_trauma", amount)

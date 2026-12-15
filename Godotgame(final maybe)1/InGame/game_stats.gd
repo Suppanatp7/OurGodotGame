@@ -12,6 +12,13 @@ const ROUND_TIME := 300.0
 const FONT := preload("res://sprite/font/VCR_OSD_MONO_1.001.ttf")
 
 # ---- current / last run
+var level := 1           # level being played (1 dungeon, 2 crypt)
+var level_reached := 1
+var continuing := false  # true while moving from one level to the next
+var carry := {}          # player HP / upgrades carried into the next level
+var time_used := 0.0     # seconds spent in levels already finished
+var difficulty := 1      # 0 easy, 1 normal, 2 hard (saved)
+var tutorial_done := false
 var kills := 0
 var boss_killed := false
 var damage_taken := 0.0
@@ -113,6 +120,10 @@ func apply_settings() -> void:
 
 # ---------------------------------------------------------------- runs
 func start_run(total_waves: int) -> void:
+	level = 1
+	level_reached = 1
+	carry = {}
+	time_used = 0.0
 	kills = 0
 	boss_killed = false
 	damage_taken = 0.0
@@ -124,17 +135,20 @@ func start_run(total_waves: int) -> void:
 	score = 0
 	new_best = false
 
-func finish_run(run_result: String, seconds_left: float, hp: float, wave: int) -> void:
+func finish_run(run_result: String, seconds_left: float, hp: float, wave: int, lvl: int = 1) -> void:
 	result = run_result
 	time_left = seconds_left
 	hp_left = hp
 	wave_reached = wave
-	score = kills * 50 + wave_reached * 100
+	level_reached = lvl
+	score = kills * 50 + wave_reached * 100 + (lvl - 1) * 1000
 	if result == "clear":
-		score += 1000 + int(time_left) * 5 + int(hp_left)
-		var used := ROUND_TIME - time_left
+		score += 2000 + int(time_left) * 5 + int(hp_left)
+		var used := time_used + ROUND_TIME - time_left
+		time_left = used   # shown as the total clear time
 		if best_clear_time <= 0.0 or used < best_clear_time:
 			best_clear_time = used
+	score = int(score * [0.75, 1.0, 1.5][difficulty])
 	new_best = score > best_score
 	if new_best:
 		best_score = score
@@ -146,10 +160,10 @@ static func format_time(seconds: float) -> String:
 func summary_text() -> String:
 	var lines := PackedStringArray()
 	if result == "clear":
-		lines.append("TIME %s   KILLS %d   HP %d" % [format_time(ROUND_TIME - time_left), kills, int(hp_left)])
+		lines.append("TIME %s   KILLS %d   HP %d" % [format_time(time_left), kills, int(hp_left)])
 	else:
-		var wave_text := "BOSS" if wave_reached > waves_total else "%d/%d" % [maxi(wave_reached, 1), waves_total]
-		lines.append("WAVE %s   KILLS %d" % [wave_text, kills])
+		var wave_text := "FINAL BOSS" if wave_reached > waves_total else "%d/%d" % [maxi(wave_reached, 1), waves_total]
+		lines.append("LEVEL %d   WAVE %s   KILLS %d" % [level_reached, wave_text, kills])
 	lines.append("SCORE %d   %s" % [score, "NEW BEST!" if new_best else "BEST %d" % best_score])
 	return "\n".join(lines)
 
@@ -171,6 +185,28 @@ func add_summary_label(parent: Control, top: float) -> Label:
 	parent.add_child(label)
 	return label
 
+# ---------------------------------------------------------------- difficulty
+const DIFFICULTY_NAMES := ["EASY", "NORMAL", "HARD"]
+
+## Scales an enemy or boss for the chosen difficulty. Call before add_child().
+func apply_difficulty(enemy: Node) -> void:
+	var hp: float = [0.7, 1.0, 1.4][difficulty]
+	var dmg: float = [0.7, 1.0, 1.3][difficulty]
+	enemy.healthMax *= hp
+	for key in ["contact_damage", "bullet_damage", "charge_damage"]:
+		if key in enemy:
+			enemy.set(key, enemy.get(key) * dmg)
+	if difficulty == 2 and "speed" in enemy:
+		enemy.speed *= 1.1
+
+## Extra damage multiplier on the player (the hits themselves are already scaled).
+func damage_taken_mult() -> float:
+	return 1.0
+
+func set_difficulty(value: int) -> void:
+	difficulty = clampi(value, 0, 2)
+	save_data()
+
 # ---------------------------------------------------------------- save
 func save_data() -> void:
 	var cfg := ConfigFile.new()
@@ -180,6 +216,8 @@ func save_data() -> void:
 	cfg.set_value("settings", "music", music_volume)
 	cfg.set_value("settings", "sfx", sfx_volume)
 	cfg.set_value("settings", "fullscreen", fullscreen)
+	cfg.set_value("settings", "difficulty", difficulty)
+	cfg.set_value("settings", "tutorial_done", tutorial_done)
 	cfg.save(SAVE_PATH)
 
 func load_data() -> void:
@@ -192,3 +230,5 @@ func load_data() -> void:
 	music_volume = cfg.get_value("settings", "music", 0.8)
 	sfx_volume = cfg.get_value("settings", "sfx", 1.0)
 	fullscreen = cfg.get_value("settings", "fullscreen", false)
+	difficulty = cfg.get_value("settings", "difficulty", 1)
+	tutorial_done = cfg.get_value("settings", "tutorial_done", false)

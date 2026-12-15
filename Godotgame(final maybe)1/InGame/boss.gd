@@ -240,11 +240,42 @@ func die():
 	_steps.clear()
 	GameStats.kills += 1
 	GameStats.boss_killed = true
+	get_tree().call_group("player", "on_enemy_killed", global_position)
+	velocity = Vector2.ZERO
+	_charge_left = 0.0
+	set_deferred("collision_layer", 0)
+	set_deferred("collision_mask", 0)
+	if hitbox:
+		hitbox.set_deferred("monitoring", false)
+	if has_node("healthBar"):
+		$healthBar.hide()
 	Fx.shake(get_tree(), 0.9)
+	Fx.slow_motion(get_tree(), 0.3, 1.0)
 	Fx.burst(get_parent(), global_position, Color(1, 0.85, 0.2), 40, 600.0, 0.8)
 	var game = get_parent()
 	if game != null and game.has_method("on_boss_died"):
 		game.on_boss_died()
 	elif game != null and game.has_method("on_enemy_died"):
 		game.on_enemy_died()
-	queue_free()
+	_death_sequence()
+
+## Flashing body + a chain of explosions, then one big blast and it's gone.
+## Timers (not awaits) so a scene change mid-sequence is harmless.
+func _death_sequence() -> void:
+	var world := get_parent()
+	sprite.pause()
+	var flicker := create_tween().set_loops(8)
+	flicker.tween_property(sprite, "modulate", Color(3, 3, 3), 0.06)
+	flicker.tween_property(sprite, "modulate", Color(1, 0.4, 0.3), 0.06)
+	for i in 7:
+		get_tree().create_timer(0.12 * i, false).timeout.connect(func():
+			if is_inside_tree():
+				var offset := Vector2(randf_range(-120, 120), randf_range(-160, 60))
+				Fx.explosion(world, global_position + offset, randf_range(0.7, 1.2))
+				Fx.shake(get_tree(), 0.3))
+	get_tree().create_timer(0.95, false).timeout.connect(func():
+		if is_inside_tree():
+			Fx.explosion(world, global_position + Vector2(0, -40), 3.0)
+			Fx.impact(world, global_position, Color(1, 0.8, 0.3), 8.0, 40)
+			Fx.shake(get_tree(), 1.0)
+			queue_free())

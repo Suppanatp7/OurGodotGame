@@ -26,6 +26,10 @@ func _ready():
 func _process(_delta):
 	if not is_instance_valid(parent):
 		return
+	if parent.healthMax != max_value:   # max HP can change (VITALITY upgrade, difficulty)
+		max_value = parent.healthMax
+		damageBar.max_value = parent.healthMax
+		health = parent.healthMax
 	if parent is Player:
 		self.visible = true
 		damageBar.visible = true

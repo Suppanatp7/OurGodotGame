@@ -31,6 +31,7 @@ func change_scene(path: String) -> void:
 	fade_out.tween_property(_rect, "modulate:a", 1.0, fade_time)
 	await fade_out.finished
 	get_tree().paused = false
+	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file(path)
 	await get_tree().process_frame
 	await get_tree().process_frame

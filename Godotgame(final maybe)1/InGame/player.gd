@@ -83,6 +83,13 @@ var _orbit: OrbitBlades
 var _slow_mult := 1.0
 var _slow_left := 0.0
 
+# Feel: footstep dust, low-HP warning
+const LOW_HP := 0.25
+var _step_timer := 0.0
+var _low_hp_overlay: TextureRect
+var _heartbeat: AudioStreamPlayer
+var _heartbeat_timer := 0.0
+
 func _ready() -> void:
 	timeToLive.timeout.connect(on_game_timer_timeout)
 	timeToLive.start()
@@ -104,6 +111,7 @@ func _ready() -> void:
 	_buff_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_buff_label.position = Vector2(24, 95)
 	$HUD.add_child(_buff_label)
+	_build_low_hp_warning()
 
 func _exit_tree() -> void:
 	Fx.set_crosshair(false)
@@ -133,6 +141,11 @@ func _physics_process(delta):
 	velocity = direction * speed * speed_mult * _slow_mult + _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, 6000.0 * delta)
 	move_and_slide()
+	if direction.length() > 0.1:
+		_step_timer -= delta
+		if _step_timer <= 0.0:
+			_step_timer = 0.18
+			_footstep_dust()
 
 	# Animation ตามการเดิน
 	if direction.length() > 0:
@@ -251,6 +264,7 @@ func shoot():
 func take_damage(damage):
 	if not is_alive or invulnerable:
 		return
+	damage *= GameStats.damage_taken_mult()
 	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
 	GameStats.damage_taken += damage
 	_iframes_left = maxf(_iframes_left, hurt_iframes)
@@ -332,6 +346,7 @@ func _process(delta: float) -> void:
 	if rapid_fire_left > 0.0:
 		buffs.append("RAPID FIRE %ds" % ceili(rapid_fire_left))
 	_buff_label.text = "\n".join(buffs)
+	_update_low_hp(delta)
 
 # Fire skill
 func fire_skill_shooted():
@@ -348,8 +363,88 @@ func fire_skill_shooted():
 	Fx.shake(get_tree(), 0.4)
 	fire_cooldown_left = fire_skill_cooldown
 
+# ---------------------------------------------------------------- feel
+func _footstep_dust() -> void:
+	var world := get_parent()
+	if world == null:
+		return
+	var puff := Sprite2D.new()
+	puff.texture = PixelArt.dust_texture()
+	puff.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	puff.scale = Vector2(4, 4)
+	puff.modulate = Color(1, 1, 1, 0.55)
+	world.add_child(puff)
+	world.move_child(puff, get_index())   # under the player
+	puff.global_position = global_position + Vector2(randf_range(-14, 14), 52)
+	var tween := puff.create_tween().set_parallel(true)
+	tween.tween_property(puff, "position:y", puff.position.y - 18, 0.4)
+	tween.tween_property(puff, "scale", Vector2(7, 7), 0.4)
+	tween.tween_property(puff, "modulate:a", 0.0, 0.4)
+	tween.chain().tween_callback(puff.queue_free)
+
+## Red pulsing screen edges + a heartbeat when HP is under 25%.
+func _build_low_hp_warning() -> void:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	gradient.colors = PackedColorArray([Color(0.8, 0, 0, 0), Color(0.8, 0, 0, 0.05), Color(0.85, 0.02, 0.02, 0.75)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.05, 1.05)
+	tex.width = 256
+	tex.height = 256
+	_low_hp_overlay = TextureRect.new()
+	_low_hp_overlay.texture = tex
+	_low_hp_overlay.stretch_mode = TextureRect.STRETCH_SCALE
+	_low_hp_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_low_hp_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_low_hp_overlay.modulate.a = 0.0
+	$HUD.add_child(_low_hp_overlay)
+	$HUD.move_child(_low_hp_overlay, 0)   # behind the HUD widgets
+	_heartbeat = AudioStreamPlayer.new()
+	_heartbeat.stream = _heartbeat_sound()
+	_heartbeat.volume_db = -2.0
+	add_child(_heartbeat)
+
+func _update_low_hp(delta: float) -> void:
+	var low := is_alive and currentHealth > 0.0 and currentHealth <= healthMax * LOW_HP
+	if not low:
+		_low_hp_overlay.modulate.a = move_toward(_low_hp_overlay.modulate.a, 0.0, delta * 2.0)
+		_heartbeat_timer = 0.0
+		return
+	_heartbeat_timer -= delta
+	if _heartbeat_timer <= 0.0:
+		_heartbeat_timer = 0.85
+		_heartbeat.play()
+	var beat := 1.0 - fmod(0.85 - _heartbeat_timer, 0.85) / 0.85   # 1 right on the beat, fades
+	_low_hp_overlay.modulate.a = 0.45 + 0.55 * beat * beat
+
+## "Lub-dub": two low decaying thumps, synthesised once.
+static var _heartbeat_stream: AudioStreamWAV
+static func _heartbeat_sound() -> AudioStreamWAV:
+	if _heartbeat_stream:
+		return _heartbeat_stream
+	var rate := 22050
+	var data := PackedByteArray()
+	var length := int(rate * 0.5)
+	data.resize(length * 2)
+	for i in length:
+		var t := float(i) / rate
+		var v := 0.0
+		for thump in [[0.0, 1.0], [0.17, 0.7]]:
+			var dt: float = t - thump[0]
+			if dt >= 0.0:
+				v += thump[1] * sin(TAU * (48.0 + 30.0 * exp(-dt * 30.0)) * dt) * exp(-dt * 16.0)
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
+	_heartbeat_stream = AudioStreamWAV.new()
+	_heartbeat_stream.format = AudioStreamWAV.FORMAT_16_BITS
+	_heartbeat_stream.mix_rate = rate
+	_heartbeat_stream.data = data
+	return _heartbeat_stream
+
 # ---------------------------------------------------------------- upgrades
-func apply_upgrade(id: String) -> void:
+func apply_upgrade(id: String, quiet: bool = false) -> void:
 	upgrade_levels[id] = upgrade_levels.get(id, 0) + 1
 	match id:
 		"damage": damage_mult *= 1.3
@@ -376,6 +471,8 @@ func apply_upgrade(id: String) -> void:
 			_orbit.set_count(upgrade_levels[id])
 	if _orbit:
 		_orbit.damage_mult = damage_mult
+	if quiet:
+		return
 	var info: Array = UpgradeMenu.UPGRADES[id]
 	Fx.flash(player, info[3], 0.4)
 	Fx.float_text(get_parent(), global_position + Vector2(0, -60), info[0] + "!", info[3])

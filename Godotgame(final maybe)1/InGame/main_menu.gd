@@ -3,7 +3,12 @@ extends Control
 
 const FONT := preload("res://sprite/font/VCR_OSD_MONO_1.001.ttf")
 
+var _beam: TextureRect
+var _lamps: Array[Sprite2D] = []
+var _time := 0.0
+
 func _ready():
+	_build_ambience()
 	if OS.has_feature("web"):
 		$ExitButton.hide()  # quitting does nothing in a browser tab
 	if GameStats.best_score > 0:
@@ -29,6 +34,84 @@ func _ready():
 	$ExitButton.mouse_exited.connect(_on_button_hover.bind($ExitButton, 1.0))
 	$SettingButton.mouse_entered.connect(_on_button_hover.bind($SettingButton, 1.1))
 	$SettingButton.mouse_exited.connect(_on_button_hover.bind($SettingButton, 1.0))
+
+# ---------------------------------------------------------------- ambience
+## Brings the background picture to life: a shimmering light beam, dust drifting
+## in it, flickering blue lamps, and a slowly floating title.
+func _build_ambience() -> void:
+	var layer := Control.new()
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(layer)
+	move_child(layer, $Panel.get_index() + 1)   # over the background, under the buttons
+
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+	# Light beam from above (matches the beam in bg2.png)
+	var beam_grad := Gradient.new()
+	beam_grad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	beam_grad.colors = PackedColorArray([Color(0.5, 0.9, 1.0, 0.0), Color(0.55, 0.95, 1.0, 0.22), Color(0.5, 0.9, 1.0, 0.0)])
+	var beam_tex := GradientTexture2D.new()
+	beam_tex.gradient = beam_grad
+	beam_tex.width = 64
+	beam_tex.height = 4
+	_beam = TextureRect.new()
+	_beam.texture = beam_tex
+	_beam.stretch_mode = TextureRect.STRETCH_SCALE
+	_beam.material = add
+	_beam.position = Vector2(800, 0)
+	_beam.size = Vector2(420, 900)
+	_beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_beam)
+
+	# Dust motes floating up through the light
+	var motes := CPUParticles2D.new()
+	motes.position = Vector2(1010, 880)
+	motes.amount = 60
+	motes.lifetime = 7.0
+	motes.preprocess = 7.0
+	motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	motes.emission_rect_extents = Vector2(190, 20)
+	motes.direction = Vector2(0, -1)
+	motes.spread = 15.0
+	motes.gravity = Vector2.ZERO
+	motes.initial_velocity_min = 30.0
+	motes.initial_velocity_max = 80.0
+	motes.scale_amount_min = 3.0
+	motes.scale_amount_max = 7.0
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.2, 0.8, 1.0])
+	fade.colors = PackedColorArray([Color(0.7, 0.95, 1.0, 0.0), Color(0.75, 0.95, 1.0, 0.8), Color(0.75, 0.95, 1.0, 0.6), Color(0.7, 0.95, 1.0, 0.0)])
+	motes.color_ramp = fade
+	motes.material = add
+	layer.add_child(motes)
+
+	# Flickering lamps (the two small blue flames in the picture)
+	for at in [Vector2(103, 790), Vector2(1814, 745)]:
+		var lamp := Sprite2D.new()
+		lamp.texture = Pickup._glow_texture()
+		lamp.material = add
+		lamp.modulate = Color(0.4, 0.85, 1.0, 0.7)
+		lamp.position = at
+		lamp.scale = Vector2(2.2, 2.2)
+		layer.add_child(lamp)
+		_lamps.append(lamp)
+
+	# Floating title
+	for label in [$Label, $Label2]:
+		var tween: Tween = label.create_tween().set_loops()
+		tween.tween_property(label, "position:y", label.position.y - 12, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_property(label, "position:y", label.position.y, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _process(delta):
+	_time += delta
+	if _beam:
+		_beam.modulate.a = 0.75 + 0.25 * sin(_time * 1.3) + 0.08 * sin(_time * 4.1)
+	for i in _lamps.size():
+		var f := 0.6 + 0.25 * sin(_time * 11.0 + i * 2.0) + 0.15 * sin(_time * 27.0 + i)
+		_lamps[i].modulate.a = f
+		_lamps[i].scale = Vector2.ONE * (2.0 + 0.3 * f)
 
 func _on_button_hover(button, scale_factor):
 	button.pivot_offset = button.size / 2  # grow from the centre, not the top-left corner

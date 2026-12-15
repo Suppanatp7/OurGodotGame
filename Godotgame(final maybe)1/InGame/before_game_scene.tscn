@@ -83,7 +83,7 @@ offset_bottom = 876.0
 theme_override_colors/font_color = Color(0.356863, 0.541176, 0.537255, 1)
 theme_override_fonts/font = ExtResource("2_3wbst")
 theme_override_font_sizes/font_size = 50
-text = "where you must fight your way through the monsters and defeat the boss guarding the gate before the guard returns."
+text = "where you must fight your way through the monsters, defeat the boss guarding the gate, and escape through the crypt beyond it before the guard returns."
 autowrap_mode = 2
 
 [node name="ButtonClickSound" type="AudioStreamPlayer" parent="." unique_id=132872286]

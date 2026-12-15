@@ -17,14 +17,44 @@ const WALL_SIDE := 2
 const WALL_TOP := 3     # 1 row of wall top + 2 rows of brick face
 const WALL_BOTTOM := 2
 
-const FLOOR := Color(0.25, 0.24, 0.29)
-const GROUT := Color(0.14, 0.13, 0.17)
-const WALL_TOP_COLOR := Color(0.12, 0.11, 0.15)
-const WALL_EDGE := Color(0.27, 0.25, 0.31)
-const BRICK := Color(0.34, 0.29, 0.31)
-const MORTAR := Color(0.16, 0.14, 0.17)
 const OUTLINE := Color(0.06, 0.05, 0.08)
-const VOID := Color(0.03, 0.02, 0.05)
+
+## Palettes. "dungeon" = level 1 (warm torches, red carpet),
+## "crypt" = level 2 (cold stone, green soul-fire, purple carpet).
+const THEMES := {
+	"dungeon": {
+		"FLOOR": Color(0.25, 0.24, 0.29), "GROUT": Color(0.14, 0.13, 0.17),
+		"WALL_TOP_COLOR": Color(0.12, 0.11, 0.15), "WALL_EDGE": Color(0.27, 0.25, 0.31),
+		"BRICK": Color(0.34, 0.29, 0.31), "MORTAR": Color(0.16, 0.14, 0.17), "VOID": Color(0.03, 0.02, 0.05),
+		"CARPET": Color(0.4, 0.09, 0.11), "TRIM": Color(0.62, 0.47, 0.17), "MOSS": Color(0.2, 0.33, 0.18),
+		"FLAME": [Color(1.0, 0.45, 0.1), Color(1.0, 0.7, 0.2), Color(1.0, 0.85, 0.4), Color(1.0, 0.95, 0.7)],
+		"LIGHT": Color(1.0, 0.6, 0.25),
+	},
+	"crypt": {
+		"FLOOR": Color(0.2, 0.25, 0.26), "GROUT": Color(0.09, 0.12, 0.13),
+		"WALL_TOP_COLOR": Color(0.08, 0.1, 0.11), "WALL_EDGE": Color(0.22, 0.29, 0.29),
+		"BRICK": Color(0.23, 0.29, 0.29), "MORTAR": Color(0.1, 0.13, 0.14), "VOID": Color(0.01, 0.03, 0.04),
+		"CARPET": Color(0.26, 0.1, 0.33), "TRIM": Color(0.55, 0.65, 0.68), "MOSS": Color(0.12, 0.3, 0.28),
+		"FLAME": [Color(0.15, 0.85, 0.45), Color(0.4, 1.0, 0.65), Color(0.7, 1.0, 0.85), Color(0.9, 1.0, 0.95)],
+		"LIGHT": Color(0.3, 1.0, 0.6),
+	},
+}
+
+@export_enum("dungeon", "crypt") var map_theme: String = "dungeon"
+
+var FLOOR: Color
+var GROUT: Color
+var WALL_TOP_COLOR: Color
+var WALL_EDGE: Color
+var BRICK: Color
+var MORTAR: Color
+var VOID: Color
+var CARPET: Color
+var TRIM: Color
+var MOSS: Color
+var FLAME: Array
+var LIGHT: Color
+var gate_center: Vector2   # world-local centre of the gate (for the "gate opens" effect)
 
 @export var floor_origin := Vector2(-1408, -1152)   # top-left of the walkable floor
 @export var floor_tiles := Vector2i(60, 46)
@@ -42,7 +72,13 @@ var _glow_base: Array[float] = []
 var _rng := RandomNumberGenerator.new()
 var _time := 0.0
 
+func _apply_theme() -> void:
+	var palette: Dictionary = THEMES.get(map_theme, THEMES["dungeon"])
+	for key in palette:
+		set(key, palette[key])
+
 func _ready():
+	_apply_theme()
 	floor_rect = Rect2(floor_origin, Vector2(floor_tiles) * TILE)
 	_pillar_rects.clear()
 	for p in pillars:
@@ -161,8 +197,29 @@ func _build_visuals() -> void:
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	for column in torch_columns:
 		var at := grid_origin + Vector2(WALL_SIDE * T + column * T + T / 2, (WALL_TOP - 2) * T + 4) * PX
-		_add_glow(glow_tex, add_mat, at, 3.0, Color(1.0, 0.6, 0.25), 0.55)
-		_add_glow(glow_tex, add_mat, at + Vector2(0, 220), 6.0, Color(1.0, 0.55, 0.2), 0.16)
+		_add_glow(glow_tex, add_mat, at, 3.0, LIGHT, 0.55)
+		_add_glow(glow_tex, add_mat, at + Vector2(0, 220), 6.0, LIGHT.darkened(0.05), 0.16)
+	gate_center = grid_origin + Vector2(WALL_SIDE * T + gate_x * T + T * 2, (WALL_TOP - 1) * T) * PX
+
+## Level-end effect: light pours out of the gate.
+func open_gate() -> void:
+	var glow := Sprite2D.new()
+	glow.texture = _radial_texture()
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = mat
+	glow.modulate = Color(1.0, 0.95, 0.75, 0.0)
+	glow.position = gate_center
+	glow.scale = Vector2(2, 2)
+	glow.z_index = -5
+	add_child(glow)
+	var tween := glow.create_tween().set_parallel(true)
+	tween.tween_property(glow, "modulate:a", 0.9, 1.2)
+	tween.tween_property(glow, "scale", Vector2(9, 6), 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	for i in 4:
+		get_tree().create_timer(0.3 * i, false).timeout.connect(func():
+			if is_inside_tree():
+				Fx.burst(self, to_global(gate_center + Vector2(randf_range(-100, 100), 40)), Color(0.8, 0.75, 0.65), 16, 300.0, 0.6))
 
 func _add_glow(tex: Texture2D, mat: Material, at: Vector2, size: float, color: Color, alpha: float) -> void:
 	var glow := Sprite2D.new()
@@ -275,7 +332,7 @@ func _floor_tile(kind: String) -> Image:
 			for i in 16:
 				var q := c + Vector2i(_rng.randi_range(-3, 3), _rng.randi_range(-2, 2))
 				img.set_pixelv(q.clamp(Vector2i.ZERO, Vector2i(T - 1, T - 1)),
-					Color(0.2, 0.33, 0.18).lightened(_rng.randf_range(0.0, 0.2)))
+					MOSS.lightened(_rng.randf_range(0.0, 0.2)))
 		"rubble":
 			for i in 5:
 				var q := Vector2i(_rng.randi_range(2, 13), _rng.randi_range(2, 13))
@@ -379,8 +436,8 @@ func _draw_gate(img: Image, px: int, py: int) -> void:
 			img.set_pixel(x, y, c)
 
 func _draw_carpet(img: Image, px: int, py: int, w: int, h: int) -> void:
-	var red := Color(0.4, 0.09, 0.11)
-	var gold := Color(0.62, 0.47, 0.17)
+	var red := CARPET
+	var gold := TRIM
 	for y in h:
 		var fade := 1.0 - 0.35 * float(y) / h          # more worn further from the gate
 		for x in w:
@@ -407,16 +464,16 @@ func _bake_torchlight(img: Image, cx: int, cy: int) -> void:
 	for y in r * 2:
 		for x in r * 2:
 			var d := Vector2(x - r, (y - r) * 1.3).length() / r
-			warm.set_pixel(x, y, Color(1.0, 0.62, 0.3, 0.16 * clampf(1.0 - d, 0.0, 1.0)))
+			warm.set_pixel(x, y, Color(LIGHT, 0.16 * clampf(1.0 - d, 0.0, 1.0)))
 	img.blend_rect(warm, Rect2i(0, 0, r * 2, r * 2), Vector2i(cx - r, cy - r / 2))
 
 func _draw_torch(img: Image, cx: int, cy: int) -> void:
 	img.fill_rect(Rect2i(cx - 1, cy + 2, 3, 6), Color(0.2, 0.17, 0.16))     # bracket
 	img.fill_rect(Rect2i(cx - 3, cy + 1, 7, 2), Color(0.32, 0.26, 0.2))     # bowl
-	img.fill_rect(Rect2i(cx - 2, cy - 2, 5, 3), Color(1.0, 0.45, 0.1))      # flame
-	img.fill_rect(Rect2i(cx - 1, cy - 4, 3, 3), Color(1.0, 0.7, 0.2))
-	img.set_pixel(cx, cy - 5, Color(1.0, 0.85, 0.4))
-	img.set_pixel(cx, cy - 1, Color(1.0, 0.95, 0.7))
+	img.fill_rect(Rect2i(cx - 2, cy - 2, 5, 3), FLAME[0])      # flame
+	img.fill_rect(Rect2i(cx - 1, cy - 4, 3, 3), FLAME[1])
+	img.set_pixel(cx, cy - 5, FLAME[2])
+	img.set_pixel(cx, cy - 1, FLAME[3])
 
 func _radial_texture() -> GradientTexture2D:
 	var gradient := Gradient.new()

@@ -11,6 +11,7 @@ var _banner: Label
 var _boss_box: VBoxContainer
 var _boss_bar: ProgressBar
 var _boss: Node = null
+var _boss_name: Label
 var _banner_tween: Tween
 
 func _ready():
@@ -42,6 +43,7 @@ func _ready():
 	add_child(_boss_box)
 	var name_label := _label(34)
 	name_label.text = BOSS_NAME
+	_boss_name = name_label
 	name_label.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 	_boss_box.add_child(name_label)
 	_boss_bar = ProgressBar.new()
@@ -83,6 +85,8 @@ func show_banner(text: String, danger: bool = false, hold: float = 1.2) -> void:
 
 func track_boss(boss: Node) -> void:
 	_boss = boss
+	var custom = boss.get("boss_name")
+	_boss_name.text = custom if custom else BOSS_NAME
 	_boss_box.show()
 
 func _process(_delta):
@@ -93,6 +97,7 @@ func _process(_delta):
 	var wave: int = game.current_wave
 	if wave > 0:
 		var wave_text := "BOSS WAVE" if wave == total else "WAVE %d/%d" % [wave, total - 1]
+		wave_text = "LV%d  ·  %s" % [game.level, wave_text]
 		_info.text = "%s  ·  ENEMIES %d" % [wave_text, game.living_enemy_count() + game._pending_spawns]
 	if _boss_box.visible:
 		if is_instance_valid(_boss) and not _boss.is_dead:
