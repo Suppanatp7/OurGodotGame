@@ -42,7 +42,7 @@ func _input(event):
 
 func shoot():
 	var bullet = bullet_scene.instantiate()
-	player.play("shootnormal")
+	player.play("shoot")
 	bullet.position = position
 	bullet.direction = last_direction
 	get_parent().add_child(bullet)

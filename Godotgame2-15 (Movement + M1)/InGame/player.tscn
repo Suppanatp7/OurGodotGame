@@ -1,6 +1,6 @@
-[gd_scene load_steps=46 format=3 uid="uid://duqkvkl5f2u4a"]
+[gd_scene format=3 uid="uid://duqkvkl5f2u4a"]
 
-[ext_resource type="Script" path="res://InGame/player.gd" id="1_ih57p"]
+[ext_resource type="Script" uid="uid://c3jjyjvfxb7x" path="res://InGame/player.gd" id="1_ih57p"]
 [ext_resource type="Texture2D" uid="uid://e3biyyv6j6ix" path="res://sprite/shoot.png" id="2_1ixhs"]
 [ext_resource type="Texture2D" uid="uid://ccbi1j07cf6nh" path="res://sprite/standdd.png" id="2_125m1"]
 [ext_resource type="Texture2D" uid="uid://cf47he8fdwa7f" path="res://sprite/walkrighttt.png" id="3_nc56i"]
@@ -173,7 +173,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_5o811")
 }],
-"loop": true,
+"loop": 1,
 "name": &"shoot",
 "speed": 12.0
 }, {
@@ -196,7 +196,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_4fnhq")
 }],
-"loop": true,
+"loop": 1,
 "name": &"stand",
 "speed": 7.0
 }, {
@@ -219,7 +219,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_6s56x")
 }],
-"loop": true,
+"loop": 1,
 "name": &"walk_down",
 "speed": 7.0
 }, {
@@ -242,7 +242,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_to4l4")
 }],
-"loop": true,
+"loop": 1,
 "name": &"walk_left",
 "speed": 7.0
 }, {
@@ -265,7 +265,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_8ghhw")
 }],
-"loop": true,
+"loop": 1,
 "name": &"walk_right",
 "speed": 7.0
 }, {
@@ -288,7 +288,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_48ayf")
 }],
-"loop": true,
+"loop": 1,
 "name": &"walk_up",
 "speed": 7.0
 }]
@@ -296,16 +296,16 @@ animations = [{
 [sub_resource type="CircleShape2D" id="CircleShape2D_88lby"]
 radius = 31.0
 
-[node name="player" type="CharacterBody2D"]
+[node name="player" type="CharacterBody2D" unique_id=100151106 groups=["player"]]
 position = Vector2(0, 1)
 script = ExtResource("1_ih57p")
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=2074488856]
 position = Vector2(-5.00001, -8)
 scale = Vector2(0.492525, 0.39951)
 sprite_frames = SubResource("SpriteFrames_wmgdh")
 animation = &"walk_up"
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1641336933]
 position = Vector2(-5, -7)
 shape = SubResource("CircleShape2D_88lby")
