@@ -99,9 +99,19 @@ func _process(_delta):
 		var wave_text := "BOSS WAVE" if wave == total else "WAVE %d/%d" % [wave, total - 1]
 		wave_text = "LV%d  ·  %s" % [game.level, wave_text]
 		_info.text = "%s  ·  ENEMIES %d" % [wave_text, game.living_enemy_count() + game._pending_spawns]
+		if game.get("_exit_open"):
+			_info.text = "LV%d  ·  THE GATE IS OPEN" % game.level
 	if _boss_box.visible:
 		if is_instance_valid(_boss) and not _boss.is_dead:
 			_boss_bar.max_value = _boss.healthMax
 			_boss_bar.value = _boss.currentHealth
 		else:
 			_boss_bar.value = 0
+			if _boss_box.modulate.a >= 1.0:   # fade the bar out once the boss is gone
+				var fade := _boss_box.create_tween()
+				fade.tween_interval(1.0)
+				fade.tween_property(_boss_box, "modulate:a", 0.0, 0.8)
+				fade.tween_callback(func():
+					_boss_box.hide()
+					_boss_box.modulate.a = 1.0)
+				_boss_box.modulate.a = 0.999

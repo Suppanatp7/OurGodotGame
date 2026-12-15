@@ -336,7 +336,7 @@ func die():
 
 # Called by game_scene.gd (group "player") when the round is decided.
 func on_round_ended():
-	timeToLive.stop()
+	timeToLive.paused = true   # keep time_left for the score
 
 #Function show time in format min:sec
 func timer_left_to_live():

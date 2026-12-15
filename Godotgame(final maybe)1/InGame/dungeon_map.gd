@@ -55,6 +55,10 @@ var MOSS: Color
 var FLAME: Array
 var LIGHT: Color
 var gate_center: Vector2   # world-local centre of the gate (for the "gate opens" effect)
+var gate_entrance: Rect2   # floor area right in front of the gate (the exit trigger)
+var _gate_inner: Rect2i    # opening of the gate, in art pixels
+var _gate_bars: Sprite2D   # the bars are a separate sprite so they can slide up
+var _gate_open := false
 
 @export var floor_origin := Vector2(-1408, -1152)   # top-left of the walkable floor
 @export var floor_tiles := Vector2i(60, 46)
@@ -200,9 +204,42 @@ func _build_visuals() -> void:
 		_add_glow(glow_tex, add_mat, at, 3.0, LIGHT, 0.55)
 		_add_glow(glow_tex, add_mat, at + Vector2(0, 220), 6.0, LIGHT.darkened(0.05), 0.16)
 	gate_center = grid_origin + Vector2(WALL_SIDE * T + gate_x * T + T * 2, (WALL_TOP - 1) * T) * PX
+	gate_entrance = Rect2(Vector2(floor_origin.x + gate_x * TILE + 24, floor_origin.y), Vector2(TILE * 4 - 48, 150))
+	_build_gate_bars(grid_origin)
 
-## Level-end effect: light pours out of the gate.
+func is_gate_open() -> bool:
+	return _gate_open
+
+## Level-end effect: the portcullis grinds up into the wall and light pours out.
 func open_gate() -> void:
+	if _gate_open:
+		return
+	_gate_open = true
+	if _gate_bars:
+		var full: Rect2 = _gate_bars.region_rect
+		var lift := create_tween()
+		lift.tween_method(func(h: float):
+			_gate_bars.region_rect = Rect2(0, full.size.y - h, full.size.x, h), full.size.y, 0.0, 1.6) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		lift.tween_callback(_gate_bars.hide)
+	# swirling light inside the doorway
+	var swirl := CPUParticles2D.new()
+	swirl.position = gate_center + Vector2(0, 10)
+	swirl.amount = 40
+	swirl.lifetime = 1.4
+	swirl.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	swirl.emission_rect_extents = Vector2(90, 60)
+	swirl.direction = Vector2(0, -1)
+	swirl.gravity = Vector2.ZERO
+	swirl.initial_velocity_min = 20.0
+	swirl.initial_velocity_max = 70.0
+	swirl.orbit_velocity_min = 0.2
+	swirl.orbit_velocity_max = 0.5
+	swirl.scale_amount_min = 4.0
+	swirl.scale_amount_max = 9.0
+	swirl.color = Color(1.0, 0.95, 0.75, 0.8) if map_theme == "dungeon" else Color(0.6, 1.0, 0.85, 0.8)
+	swirl.z_index = -4
+	add_child(swirl)
 	var glow := Sprite2D.new()
 	glow.texture = _radial_texture()
 	var mat := CanvasItemMaterial.new()
@@ -427,13 +464,45 @@ func _draw_gate(img: Image, px: int, py: int) -> void:
 			var arch_ok := y >= center.y or Vector2(x + 0.5, (y + 0.5 - center.y) * 1.8 + center.y).distance_to(center) <= radius
 			if not arch_ok:
 				continue
-			var c := Color(0.02, 0.01, 0.03)
-			var bar := (x - inner.position.x) % 6 == 3 or (x - inner.position.x) % 6 == 4
-			if bar:
-				c = Color(0.36, 0.36, 0.42) if (x - inner.position.x) % 6 == 3 else Color(0.2, 0.2, 0.25)
-			if y == inner.position.y + 12 or y == inner.end.y - 6:
+			img.set_pixel(x, y, Color(0.02, 0.01, 0.03))
+	_gate_inner = inner
+
+## True if (x, y) in art pixels is inside the arched gate opening.
+func _in_arch(x: int, y: int) -> bool:
+	var inner := _gate_inner
+	var radius := inner.size.x / 2.0
+	var center := Vector2(inner.position.x + radius, inner.position.y + radius * 0.55)
+	return y >= center.y or Vector2(x + 0.5, (y + 0.5 - center.y) * 1.8 + center.y).distance_to(center) <= radius
+
+## The portcullis, drawn on its own sprite over the opening.
+func _build_gate_bars(grid_origin: Vector2) -> void:
+	var inner := _gate_inner
+	var bars := Image.create(inner.size.x, inner.size.y, false, Image.FORMAT_RGBA8)
+	bars.fill(Color(0, 0, 0, 0))
+	for y in inner.size.y:
+		for x in inner.size.x:
+			if not _in_arch(inner.position.x + x, inner.position.y + y):
+				continue
+			var c := Color(0, 0, 0, 0)
+			if x % 6 == 3:
+				c = Color(0.36, 0.36, 0.42)
+			elif x % 6 == 4:
+				c = Color(0.2, 0.2, 0.25)
+			if y == 12 or y == inner.size.y - 6:
 				c = Color(0.3, 0.3, 0.36)
-			img.set_pixel(x, y, c)
+			if y == inner.size.y - 1 and x % 6 == 3:
+				c = Color(0.5, 0.5, 0.56)   # spikes at the bottom
+			bars.set_pixel(x, y, c)
+	_gate_bars = Sprite2D.new()
+	_gate_bars.texture = ImageTexture.create_from_image(bars)
+	_gate_bars.centered = false
+	_gate_bars.region_enabled = true
+	_gate_bars.region_rect = Rect2(0, 0, inner.size.x, inner.size.y)
+	_gate_bars.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_gate_bars.position = grid_origin + Vector2(inner.position) * PX
+	_gate_bars.scale = Vector2(PX, PX)
+	_gate_bars.z_index = -9
+	add_child(_gate_bars)
 
 func _draw_carpet(img: Image, px: int, py: int, w: int, h: int) -> void:
 	var red := CARPET

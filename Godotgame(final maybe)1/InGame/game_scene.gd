@@ -103,7 +103,7 @@ func _start_wave(number: int) -> void:
 		get_tree().create_timer(1.0 + i * spawn_interval, false).timeout.connect(_spawn_with_warning.bind(queue[i]))
 
 func _spawn_with_warning(type_name: String) -> void:
-	if game_ended:
+	if game_ended or _exit_open:
 		return
 	var pos := _pick_spawn_position()
 	var marker := Sprite2D.new()
@@ -118,7 +118,8 @@ func _spawn_with_warning(type_name: String) -> void:
 	tween.tween_callback(func():
 		marker.queue_free()
 		_pending_spawns -= 1
-		spawn_enemy(type_name, pos))
+		if not _exit_open:
+			spawn_enemy(type_name, pos))
 
 ## Spawns an enemy (or the boss) at a local position. Returns the node.
 func spawn_enemy(type_name: String, local_pos: Vector2) -> Node:
@@ -211,34 +212,128 @@ func on_boss_died():
 		if is_instance_valid(enemy) and enemy != boss and not enemy.get("is_dead") and enemy.has_method("die"):
 			enemy.drop_chance = 0.0
 			enemy.die()
-	if level < LAST_LEVEL:
-		_advance_level()
-		return
-	_hud.show_banner("VICTORY!", true, 2.0)
-	end_game(CLEAR_SCENE, clear_delay)
+	_open_exit()
 
-## Level boss down: the gate opens and the run continues in the next level.
-func _advance_level() -> void:
-	if game_ended:
+## Boss down: the gate opens and the player walks into it to leave the level
+## (to the next level, or to the ending after the last boss).
+var _exit_open := false
+var _exit_arrow: Node2D
+
+func _open_exit() -> void:
+	if game_ended or _exit_open:
 		return
-	game_ended = true
-	get_tree().call_group("player", "on_round_ended")
+	_exit_open = true
+	_wave_running = false
 	var player := get_tree().get_first_node_in_group("player")
 	if player:
+		player.on_round_ended()          # pauses the clock
+		player._iframes_left = 9999.0    # nothing can hurt you now
+	for b in get_tree().get_nodes_in_group("BossBullet"):
+		if is_instance_valid(b) and b.has_method("cut"):
+			b.cut()
+	# anything still alive or about to spawn goes away too
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if is_instance_valid(enemy) and not enemy.get("is_dead") and enemy.has_method("die"):
+			enemy.drop_chance = 0.0
+			enemy.die()
+	var last := level >= LAST_LEVEL
+	_hud.show_banner("VICTORY!" if last else "GUARDIAN DEFEATED!", last, 1.6)
+	get_tree().create_timer(2.0, false).timeout.connect(func():
+		if not is_inside_tree():
+			return
+		map.open_gate()
+		Fx.shake(get_tree(), 0.5)
+		Fx.play_sound(self, Fx.synth("clang"), 0.5, -2.0)
+		_hud.show_banner("THE GATE OPENS...", false, 1.6)
+		get_tree().create_timer(1.8, false).timeout.connect(func():
+			if is_inside_tree():
+				_hud.show_banner("ENTER THE GATE", false, 1.2)
+				_show_exit_arrow()))
+
+## A bouncing arrow over the gate, plus one around the player pointing at it.
+func _show_exit_arrow() -> void:
+	_exit_arrow = Node2D.new()
+	_exit_arrow.z_index = 20
+	add_child(_exit_arrow)
+	var over := Polygon2D.new()
+	over.polygon = PackedVector2Array([Vector2(-26, -40), Vector2(26, -40), Vector2(0, 0)])
+	over.color = Color(1.0, 0.92, 0.4)
+	over.position = map.position + map.gate_center + Vector2(0, -150)
+	_exit_arrow.add_child(over)
+	var bob := over.create_tween().set_loops()
+	bob.tween_property(over, "position:y", over.position.y + 24, 0.45).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(over, "position:y", over.position.y, 0.45).set_trans(Tween.TRANS_SINE)
+	var pointer := Polygon2D.new()
+	pointer.name = "Pointer"
+	pointer.polygon = PackedVector2Array([Vector2(0, -26), Vector2(52, 0), Vector2(0, 26), Vector2(14, 0)])
+	pointer.color = Color(1.0, 0.92, 0.4, 0.95)
+	var outline := Line2D.new()
+	outline.points = PackedVector2Array([Vector2(0, -26), Vector2(52, 0), Vector2(0, 26), Vector2(14, 0), Vector2(0, -26)])
+	outline.width = 5.0
+	outline.default_color = Color(0.15, 0.1, 0.02)
+	outline.show_behind_parent = true
+	pointer.add_child(outline)
+	_exit_arrow.add_child(pointer)
+
+func _physics_process(_delta: float) -> void:
+	if not _exit_open or game_ended:
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null:
+		return
+	var local := to_local(player.global_position)
+	var gate := map.position + map.gate_center
+	if _exit_arrow:
+		var pointer: Polygon2D = _exit_arrow.get_node("Pointer")
+		var dir := (gate - local).normalized()
+		pointer.position = local + dir * (150.0 + 12.0 * sin(Time.get_ticks_msec() * 0.008))
+		pointer.rotation = dir.angle()
+		pointer.visible = local.distance_to(gate) > 420.0
+	var entrance: Rect2 = map.gate_entrance
+	entrance.position += map.position
+	if map.is_gate_open() and entrance.grow(30).has_point(local):
+		_teleport(player)
+
+## Walk into the light: the player is pulled into the gate and vanishes.
+func _teleport(player: Node2D) -> void:
+	game_ended = true
+	var last := level >= LAST_LEVEL
+	if last:
+		_record_result(CLEAR_SCENE)
+	else:
 		GameStats.carry = {
 			"hp": player.currentHealth,
 			"upgrades": player.upgrade_levels.duplicate(),
 			"fire_cd": player.fire_cooldown_left,
 		}
 		GameStats.time_used += GameStats.ROUND_TIME - player.timeToLive.time_left
-	GameStats.level = level + 1
-	GameStats.continuing = true
-	_hud.show_banner("GUARDIAN DEFEATED!", false, 1.6)
-	get_tree().create_timer(2.0, false).timeout.connect(func():
-		map.open_gate()
-		Fx.shake(get_tree(), 0.5)
-		_hud.show_banner("THE GATE OPENS...", false, 1.8))
-	get_tree().create_timer(5.0, false).timeout.connect(func(): Transition.change_scene(GAME_SCENE))
+		GameStats.level = level + 1
+		GameStats.continuing = true
+	if _exit_arrow:
+		_exit_arrow.queue_free()
+	player.is_alive = false              # stops input and movement
+	player.velocity = Vector2.ZERO
+	var gate_global := to_global(map.position + map.gate_center + Vector2(0, 40))
+	Fx.play_sound(self, Fx.synth("holy"), 1.2, -2.0)
+	var color := Color(1.0, 0.95, 0.75) if level == 1 else Color(0.6, 1.0, 0.85)
+	var tween := player.create_tween()
+	tween.tween_property(player, "global_position", gate_global, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(player, "scale", Vector2(0.15, 1.6), 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(player, "modulate", Color(3, 3, 3, 0.0), 0.55)
+	tween.tween_callback(func():
+		Fx.burst(self, gate_global, color, 40, 600.0, 0.8)
+		Fx.shake(get_tree(), 0.35)
+		_white_flash(color))
+	tween.tween_interval(0.6)
+	tween.tween_callback(func(): Transition.change_scene(CLEAR_SCENE if last else GAME_SCENE))
+
+func _white_flash(color: Color) -> void:
+	var flash := ColorRect.new()
+	flash.color = color
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(flash)
+	flash.create_tween().tween_property(flash, "modulate:a", 0.0, 0.7)
 
 ## Level 2+: give the player back their HP and upgrades from the last level.
 func _restore_player() -> void:
