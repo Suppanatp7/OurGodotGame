@@ -37,6 +37,13 @@ const UPGRADES := {
 const REQUIRES := {"inferno": "unlock_fire", "storm": "unlock_lightning", "phantom": "unlock_blink", "radiance": "unlock_radiant"}
 const ABILITY_ICON := {"unlock_fire": "inferno", "unlock_lightning": "storm", "unlock_blink": "blink", "unlock_radiant": "radiance"}
 const ABILITY_COLOR := Color(0.8, 0.55, 1.0)
+## Maxing an ability's upgrade evolves the ability.
+const EVOLUTIONS := {
+	"inferno": ["METEOR RAIN", "Fire Ring also calls down meteors"],
+	"storm": ["THUNDERSTORM", "Chain Lightning strikes twice"],
+	"phantom": ["VOID STEP", "Shadow Blink leaves exploding rifts"],
+	"radiance": ["SUPERNOVA", "Radiant Burst flares a second time"],
+}
 ## The ultimate can't be found before this wave of level 1.
 const RADIANT_MIN_WAVE := 3
 
@@ -121,8 +128,17 @@ func _build(levels: Dictionary) -> void:
 
 		var level: int = levels.get(id, 0)
 		var name_label := _label(info[0], 52, info[3])
-		var desc := _label(info[1], 34, Color(0.92, 0.92, 0.95))
+		# Shrink long descriptions so every line fits inside the card.
+		var longest := 0
+		for line in String(info[1]).split("\n"):
+			longest = maxi(longest, line.length())
+		var desc := _label(info[1], clampi(int(720.0 / maxf(longest, 1.0)), 22, 34), Color(0.92, 0.92, 0.95))
 		var lvl := _label("NEW!" if level == 0 else "LV %d > %d" % [level, level + 1], 32, Color(1, 0.85, 0.3))
+		if EVOLUTIONS.has(id) and level == int(info[2]) - 1:
+			lvl = _label("EVOLVES: " + EVOLUTIONS[id][0], 30, Color(1.0, 0.82, 0.3))
+			var evo_glow := card.create_tween().set_loops()
+			evo_glow.tween_property(lvl, "modulate", Color(1.5, 1.5, 1.5), 0.4)
+			evo_glow.tween_property(lvl, "modulate", Color.WHITE, 0.4)
 		if is_ability:
 			lvl = _label("* NEW ABILITY *", 34, ABILITY_COLOR)
 			var tag_glow := card.create_tween().set_loops()

@@ -228,6 +228,9 @@ func cast_blink() -> void:
 	p._iframes_left = maxf(p._iframes_left, 0.35)
 	Fx.burst(world, finish + Vector2(0, 18), Color(0.85, 0.7, 1.0), 18, 320.0, 0.45)
 	Sfx.play(world, "blink", -3.0)
+	if p.is_evolved("phantom"):
+		for spot in [start + Vector2(0, 18), finish + Vector2(0, 18)]:
+			_void_rift(world, spot, blink_damage * p.damage_mult * blink_dmg_mult)
 
 	# slash everything near the path
 	var damage := blink_damage * p.damage_mult * blink_dmg_mult
@@ -248,6 +251,99 @@ func cast_blink() -> void:
 		Sfx.play(world, "sword_hit", -3.0, 0.8)
 		Fx.shake(get_tree(), 0.25)
 		Fx.slow_motion(get_tree(), 0.15, 0.06)
+
+# ---------------------------------------------------------------- evolutions
+## METEOR RAIN (Fire Ring evolved): meteors fall on nearby enemies.
+func meteor_rain() -> void:
+	var world := p.get_parent()
+	var targets := _living_enemies().filter(func(e): return body_center(e).distance_to(global_position) < 900.0)
+	targets.shuffle()
+	var spots: Array[Vector2] = []
+	for e in targets.slice(0, 6):
+		spots.append(body_center(e))
+	while spots.size() < 6:
+		spots.append(global_position + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(200.0, 600.0))
+	for i in spots.size():
+		get_tree().create_timer(0.15 + i * 0.18, false).timeout.connect(_meteor.bind(world, spots[i]))
+
+func _meteor(world: Node, spot: Vector2) -> void:
+	if not is_instance_valid(world) or not world.is_inside_tree():
+		return
+	var rock := Sprite2D.new()
+	rock.texture = Pickup._glow_texture()
+	rock.modulate = Color(1.0, 0.55, 0.15)
+	rock.scale = Vector2(0.7, 0.7)
+	rock.z_index = 25
+	world.add_child(rock)
+	rock.global_position = spot + Vector2(-260, -700)
+	var trail := CPUParticles2D.new()
+	trail.amount = 20
+	trail.lifetime = 0.3
+	trail.gravity = Vector2.ZERO
+	trail.scale_amount_min = 6.0
+	trail.scale_amount_max = 10.0
+	trail.color = Color(1.0, 0.6, 0.2, 0.8)
+	rock.add_child(trail)
+	var fall := rock.create_tween()
+	fall.tween_property(rock, "global_position", spot, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.tween_callback(func():
+		rock.queue_free()
+		Fx.explosion(world, spot, 0.9)
+		Fx.shake(get_tree(), 0.2)
+		var damage := 55.0 * p.damage_mult * p.fire_damage_mult
+		for e in _living_enemies():
+			if body_center(e).distance_to(spot) < 150.0 + body_radius(e) * 0.5:
+				e.take_damage(damage))
+
+## THUNDERSTORM (Chain Lightning evolved): the same chain strikes again.
+func _thunder_echo(targets: Array, damage: float) -> void:
+	var world := p.get_parent()
+	var points: Array[Vector2] = [global_position]
+	for e in targets:
+		if is_instance_valid(e) and not e.get("is_dead"):
+			points.append(body_center(e))
+			e.take_damage(damage)
+			Fx.impact(world, body_center(e), Color(1.0, 0.95, 0.6), 1.0, 8)
+	if points.size() > 1:
+		_draw_bolt(world, points)
+		Fx.play_sound(world, Fx.synth("zap"), 1.25, -5.0)
+
+## VOID STEP (Shadow Blink evolved): a rift that bursts after a moment.
+func _void_rift(world: Node, spot: Vector2, damage: float) -> void:
+	var rift := Sprite2D.new()
+	rift.texture = Pickup._glow_texture()
+	rift.modulate = Color(0.6, 0.3, 1.0, 0.9)
+	rift.scale = Vector2(0.3, 0.3)
+	rift.z_index = 3
+	world.add_child(rift)
+	rift.global_position = spot
+	var grow := rift.create_tween()
+	grow.tween_property(rift, "scale", Vector2(1.6, 1.3), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	grow.tween_callback(func():
+		rift.queue_free()
+		Fx.impact(world, spot, Color(0.75, 0.5, 1.0), 3.0, 18)
+		Fx.shake(get_tree(), 0.25)
+		Sfx.play(world, "explode", -6.0, 1.3)
+		for e in _living_enemies():
+			if body_center(e).distance_to(spot) < 200.0 + body_radius(e) * 0.5:
+				e.take_damage(damage)
+				if e.has_method("stun"):
+					e.stun(0.5))
+
+## SUPERNOVA (Radiant Burst evolved): a second, smaller flare.
+func _supernova() -> void:
+	var world := p.get_parent()
+	var damage := radiant_damage * p.damage_mult * radiant_dmg_mult * 0.6
+	Fx.impact(world, global_position, Color(1.0, 0.9, 0.5), 8.0, 30)
+	Fx.shake(get_tree(), 0.6)
+	Fx.play_sound(world, Fx.synth("holy"), 1.3, -4.0)
+	for e in _living_enemies():
+		if body_center(e).distance_to(global_position) <= radiant_radius:
+			var is_boss: bool = not e.has_method("stun")
+			e.take_damage(damage * (0.5 if is_boss else 1.0))
+	for b in get_tree().get_nodes_in_group("BossBullet"):
+		if is_instance_valid(b) and b.global_position.distance_to(global_position) <= radiant_radius:
+			b.cut()
 
 # ---------------------------------------------------------------- helpers
 ## Centre and radius of an enemy's body (its collision circle).
@@ -388,6 +484,8 @@ func cast_lightning() -> void:
 	Fx.shake(get_tree(), 0.25)
 	Fx.flash(p.player, Color(0.6, 0.9, 1.0), 0.25)
 	lightning_cooldown_left = lightning_cooldown_total
+	if p.is_evolved("storm"):
+		get_tree().create_timer(0.45, false).timeout.connect(_thunder_echo.bind(hit, lightning_damage * p.damage_mult * 0.6))
 
 func _draw_bolt(world: Node, points: Array[Vector2]) -> void:
 	var jagged := PackedVector2Array()
@@ -460,3 +558,5 @@ func cast_radiant() -> void:
 		if is_instance_valid(b) and b.global_position.distance_to(origin) <= radiant_radius:
 			b.cut()
 	Fx.float_text(world, origin + Vector2(0, -100), "RADIANT BURST!", Color(1.0, 0.9, 0.5))
+	if p.is_evolved("radiance"):
+		get_tree().create_timer(1.0, false).timeout.connect(_supernova)

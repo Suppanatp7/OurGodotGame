@@ -92,6 +92,30 @@ func _ready():
 	key.offset_bottom = 32
 	add_child(key)
 
+## Gold frame + star once the ability has evolved.
+func set_evolved() -> void:
+	if has_node("Evolved"):
+		return
+	var frame := Panel.new()
+	frame.name = "Evolved"
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0, 0, 0, 0)
+	box.border_color = Color(1.0, 0.82, 0.3)
+	box.set_border_width_all(5)
+	frame.add_theme_stylebox_override("panel", box)
+	add_child(frame)
+	var star := _make_label(30)
+	star.text = "*"
+	star.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
+	star.position = Vector2(size.x - 30, -6)
+	star.size = Vector2(30, 34)
+	add_child(star)
+	var pop := create_tween()
+	pop.tween_property(self, "scale", Vector2(1.5, 1.5), 0.15)
+	pop.tween_property(self, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func _make_label(font_size: int) -> Label:
 	var label := Label.new()
 	label.add_theme_font_override("font", FONT)

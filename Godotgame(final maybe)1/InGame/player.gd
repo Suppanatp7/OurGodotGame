@@ -436,6 +436,8 @@ func fire_skill_shooted():
 	Fx.flash(player, Color(1.0, 0.6, 0.2), 0.3)
 	Fx.shake(get_tree(), 0.4)
 	fire_cooldown_left = fire_skill_cooldown
+	if is_evolved("inferno"):
+		combat.meteor_rain()
 
 # ---------------------------------------------------------------- feel
 func _footstep_dust() -> void:
@@ -532,8 +534,28 @@ var shot_ready_msec := 0
 var shot_cooldown_left: float:
 	get: return maxf(0.0, (shot_ready_msec - Time.get_ticks_msec()) / 1000.0)
 
+## True once an ability's upgrade (inferno / storm / phantom / radiance) is maxed.
+func is_evolved(upgrade: String) -> bool:
+	return upgrade_levels.get(upgrade, 0) >= int(UpgradeMenu.UPGRADES[upgrade][2])
+
+const EVOLVE_KEYS := {"inferno": "Q", "storm": "E", "phantom": "F", "radiance": "R"}
+
+func _on_evolved(upgrade: String, quiet: bool) -> void:
+	for icon in $HUD.get_children():
+		if icon.get("key_hint") == EVOLVE_KEYS[upgrade] and icon.has_method("set_evolved"):
+			icon.set_evolved()
+	if quiet:
+		return
+	GameStats.unlock("evolved")
+	var world := get_parent()
+	Fx.float_text(world, global_position + Vector2(0, -140), "EVOLVED: " + UpgradeMenu.EVOLUTIONS[upgrade][0] + "!", Color(1.0, 0.82, 0.3))
+	Fx.burst(world, global_position, Color(1.0, 0.82, 0.3), 40, 600.0, 0.8)
+	Fx.shake(get_tree(), 0.5)
+
 func apply_upgrade(id: String, quiet: bool = false) -> void:
 	upgrade_levels[id] = upgrade_levels.get(id, 0) + 1
+	if UpgradeMenu.EVOLUTIONS.has(id) and is_evolved(id):
+		_on_evolved.call_deferred(id, quiet)
 	if id.begins_with("unlock_") and ["fire", "lightning", "blink", "radiant"].all(func(a): return has_ability(a)):
 		GameStats.unlock("full_kit")
 	if id.begins_with("unlock_") and not quiet:
