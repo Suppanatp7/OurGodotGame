@@ -1,13 +1,13 @@
-[gd_scene load_steps=3 format=3 uid="uid://conyn13vrprk0"]
+[gd_scene format=3 uid="uid://conyn13vrprk0"]
 
-[ext_resource type="Script" path="res://InGame/main_menu.gd" id="1_fgk3v"]
+[ext_resource type="Script" uid="uid://ksrs0ogss3le" path="res://InGame/main_menu.gd" id="1_fgk3v"]
 
 [sub_resource type="Theme" id="Theme_x6ka5"]
 
-[node name="MainMenu" type="Node2D"]
+[node name="MainMenu" type="Node2D" unique_id=241788466]
 script = ExtResource("1_fgk3v")
 
-[node name="StartButton" type="Button" parent="."]
+[node name="StartButton" type="Button" parent="." unique_id=511929879]
 offset_left = 429.0
 offset_top = 159.0
 offset_right = 663.0
@@ -15,7 +15,7 @@ offset_bottom = 246.0
 theme = SubResource("Theme_x6ka5")
 text = "START"
 
-[node name="ExitButton" type="Button" parent="."]
+[node name="ExitButton" type="Button" parent="." unique_id=1750989455]
 offset_left = 424.0
 offset_top = 354.0
 offset_right = 661.0
