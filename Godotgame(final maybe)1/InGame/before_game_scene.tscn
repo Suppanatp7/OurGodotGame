@@ -1,0 +1,103 @@
+[gd_scene format=3 uid="uid://c2sg3s1vcgcuu"]
+
+[ext_resource type="Script" uid="uid://fkgi01wf5527" path="res://InGame/before_game_scene.gd" id="1_c66yh"]
+[ext_resource type="FontFile" uid="uid://bgdg1jjdrwugx" path="res://sprite/font/VCR_OSD_MONO_1.001.ttf" id="2_3wbst"]
+[ext_resource type="AudioStream" uid="uid://c6gqxnufwgu4o" path="res://sprite/Audio/game-start-6104.mp3" id="3_3y0c8"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1xta1"]
+bg_color = Color(0, 0, 0, 1)
+
+[sub_resource type="Theme" id="Theme_4gvps"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_s6ts3"]
+bg_color = Color(1, 1, 1, 0)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+shadow_offset = Vector2(5, 5)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7hwp0"]
+bg_color = Color(0.6, 0.6, 0.6, 0)
+
+[node name="BeforeGameScene" type="Control" unique_id=60897600]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_c66yh")
+
+[node name="Panel" type="Panel" parent="." unique_id=1526514715]
+layout_mode = 0
+offset_right = 1932.0
+offset_bottom = 1095.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_1xta1")
+
+[node name="StartButton" type="Button" parent="." unique_id=1110132606]
+layout_mode = 0
+offset_left = 548.0
+offset_top = 913.0
+offset_right = 1317.0
+offset_bottom = 1040.0
+size_flags_horizontal = 4
+size_flags_vertical = 0
+theme = SubResource("Theme_4gvps")
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("2_3wbst")
+theme_override_font_sizes/font_size = 90
+theme_override_styles/normal = SubResource("StyleBoxFlat_s6ts3")
+theme_override_styles/hover = SubResource("StyleBoxFlat_7hwp0")
+text = "START"
+
+[node name="story1" type="Label" parent="." unique_id=606893576]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 177.0
+offset_top = 192.0
+offset_right = 1878.0
+offset_bottom = 290.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.358475, 0.540524, 0.537755, 1)
+theme_override_fonts/font = ExtResource("2_3wbst")
+theme_override_font_sizes/font_size = 50
+text = " You will play as a prisoner who is locked in an underground dungeon full of danger if you try to escape."
+autowrap_mode = 2
+
+[node name="story2" type="Label" parent="." unique_id=1616459603]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 199.0
+offset_top = 377.0
+offset_right = 1957.0
+offset_bottom = 461.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.356863, 0.541176, 0.537255, 1)
+theme_override_fonts/font = ExtResource("2_3wbst")
+theme_override_font_sizes/font_size = 50
+text = " The situation is that it is now the guard's break,"
+
+[node name="story3" type="Label" parent="." unique_id=1111739811]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 116.0
+offset_top = 504.0
+offset_right = 1869.0
+offset_bottom = 836.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.356863, 0.541176, 0.537255, 1)
+theme_override_fonts/font = ExtResource("2_3wbst")
+theme_override_font_sizes/font_size = 50
+text = "where you must fight your way through the monsters and defeat the boss guarding the gate before the guard returns."
+autowrap_mode = 2
+
+[node name="ButtonClickSound" type="AudioStreamPlayer2D" parent="." unique_id=132872286]
+stream = ExtResource("3_3y0c8")

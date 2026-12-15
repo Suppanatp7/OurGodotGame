@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://bebd4kyv62keu"]
+
+[ext_resource type="FontFile" uid="uid://bng0yhtwwd53d" path="res://sprite/font/Pixelout Personal Use Only.ttf" id="1_nj5gs"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_xecfe"]
+font = ExtResource("1_nj5gs")
+font_size = 60
+
+[node name="TimeLabel" type="Label" unique_id=1527621732]
+offset_left = 18.0
+offset_top = 14.0
+offset_right = 180.0
+offset_bottom = 74.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 50
+text = "00:00"
+label_settings = SubResource("LabelSettings_xecfe")
+
+[node name="GameTimer" type="Timer" parent="." unique_id=2004743490]
+wait_time = 300.0
+one_shot = true
+autostart = true

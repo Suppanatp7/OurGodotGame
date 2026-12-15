@@ -1,0 +1,57 @@
+[gd_scene format=3 uid="uid://duu2vleo5b5l6"]
+
+[ext_resource type="Script" uid="uid://b3d812gwyodrj" path="res://InGame/boss_bullet.gd" id="1_sail7"]
+[ext_resource type="Texture2D" uid="uid://dbu0u3xovs65r" path="res://sprite/monster/bossskill.png" id="2_1i1pg"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qf7mo"]
+atlas = ExtResource("2_1i1pg")
+region = Rect2(0, 0, 1024, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jkudw"]
+atlas = ExtResource("2_1i1pg")
+region = Rect2(1024, 0, 1024, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_q37f4"]
+atlas = ExtResource("2_1i1pg")
+region = Rect2(0, 1024, 1024, 1024)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pwfpf"]
+atlas = ExtResource("2_1i1pg")
+region = Rect2(1024, 1024, 1024, 1024)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_pdio7"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qf7mo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jkudw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_q37f4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pwfpf")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_dtc8i"]
+radius = 42.0119
+
+[node name="BossBullet" type="Area2D" unique_id=780408543 groups=["BossBullet"]]
+position = Vector2(0, -1)
+script = ExtResource("1_sail7")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1490115582]
+position = Vector2(1.00001, 8)
+scale = Vector2(0.192993, 0.164795)
+sprite_frames = SubResource("SpriteFrames_pdio7")
+autoplay = "default"
+frame_progress = 0.529054
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=987877676]
+shape = SubResource("CircleShape2D_dtc8i")

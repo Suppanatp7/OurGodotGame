@@ -1,0 +1,74 @@
+[gd_scene format=3 uid="uid://be334ae5xhlnd"]
+
+[ext_resource type="Script" uid="uid://dshq3y8vhhmg1" path="res://InGame/fire_skill.gd" id="1_8k25h"]
+[ext_resource type="Texture2D" uid="uid://bhfgd0bvoekhe" path="res://sprite/Player/skills/fireskill.png" id="2_d66mh"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_uucrm"]
+atlas = ExtResource("2_d66mh")
+region = Rect2(0, 0, 682, 682)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bqa4x"]
+atlas = ExtResource("2_d66mh")
+region = Rect2(682, 0, 682, 682)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sq7yw"]
+atlas = ExtResource("2_d66mh")
+region = Rect2(0, 682, 682, 682)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ab1x5"]
+atlas = ExtResource("2_d66mh")
+region = Rect2(682, 682, 682, 682)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_w3unv"]
+atlas = ExtResource("2_d66mh")
+region = Rect2(0, 1364, 682, 682)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wgevw"]
+atlas = ExtResource("2_d66mh")
+region = Rect2(682, 1364, 682, 682)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_5fxwy"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_uucrm")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bqa4x")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sq7yw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ab1x5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_w3unv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wgevw")
+}],
+"loop": 1,
+"name": &"fire",
+"speed": 6.0
+}]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_mlej7"]
+radius = 76.0
+height = 194.0
+
+[node name="Fire" type="Area2D" unique_id=792900257]
+script = ExtResource("1_8k25h")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1487692524]
+position = Vector2(2, -1.99998)
+scale = Vector2(0.331378, 0.302053)
+sprite_frames = SubResource("SpriteFrames_5fxwy")
+animation = &"fire"
+frame = 3
+frame_progress = 0.999779
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1210279338]
+position = Vector2(13, 2)
+rotation = 4.71239
+shape = SubResource("CapsuleShape2D_mlej7")
