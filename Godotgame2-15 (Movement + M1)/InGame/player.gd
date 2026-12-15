@@ -5,6 +5,10 @@ extends CharacterBody2D
 @onready var bullet_scene = preload("res://InGame/Bullet.tscn")
 
 var last_direction = Vector2.DOWN
+var is_shooting: bool = false  # true ระหว่างเล่นท่ายิง
+
+func _ready():
+	player.animation_finished.connect(_on_animation_finished)
 
 func _physics_process(delta):
 	var direction = Vector2.ZERO
@@ -21,7 +25,10 @@ func _physics_process(delta):
 	velocity = direction * speed
 	move_and_slide()
 
-	# Animation ตามการเดิน
+	# Animation ตามการเดิน (รอให้ท่ายิงเล่นจบก่อน)
+	if is_shooting:
+		return
+
 	if direction.length() > 0:
 		if abs(direction.x) > abs(direction.y):
 			if direction.x > 0:
@@ -42,7 +49,13 @@ func _input(event):
 
 func shoot():
 	var bullet = bullet_scene.instantiate()
+	is_shooting = true
 	player.play("shoot")
+	player.frame = 0  # ยิงซ้ำระหว่างท่ายิง ให้เริ่มท่าใหม่
 	bullet.position = position
 	bullet.direction = last_direction
 	get_parent().add_child(bullet)
+
+func _on_animation_finished():
+	if player.animation == &"shoot":
+		is_shooting = false
