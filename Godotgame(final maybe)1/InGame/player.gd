@@ -15,7 +15,7 @@ const MASK_DASH := 1
 @onready var Fireskill_sound = $FireskillSound
 @export var speed: float = 1000.0
 @export var healthMax: float = 500
-@export var shoot_cooldown: float = 2.0   # right-click shot
+@export var shoot_cooldown: float = 1.0   # right-click shot
 @export var fire_skill_cooldown: float = 40.0
 @export var hurt_iframes: float = 0.5  # invulnerable briefly after taking a hit
 

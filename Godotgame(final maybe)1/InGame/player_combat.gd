@@ -16,8 +16,8 @@ class_name PlayerCombat extends Node2D
 @export var sword_damage: float = 26.0
 @export var sword_range: float = 165.0
 @export var sword_arc_deg: float = 110.0
-@export var sword_cooldown: float = 1.0
-@export var combo_window: float = 1.7   # must be longer than the cooldown
+@export var sword_cooldown: float = 0.5
+@export var combo_window: float = 1.1   # must be longer than the cooldown
 
 @export_group("Chain Lightning (E)")
 @export var lightning_cooldown: float = 10.0
