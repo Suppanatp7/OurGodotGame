@@ -4,16 +4,16 @@ class_name PlayerCombat extends Node2D
 ## by player.gd. (Shooting is on right click in player.gd; Fire Ring is Q.)
 ##
 ##   LEFT CLICK  sword: 3-hit combo, the 3rd hit is a big finisher. Hold to keep
-##               swinging. Cuts enemy bullets out of the air.
+##               swinging. (It does not block bullets: dodge, dash or use Q.)
 ##   E           Chain Lightning: hits the enemy nearest the cursor and jumps to
 ##               more enemies, stunning them.
-##   R           Radiant Burst (ultimate): a wave of light hits every enemy around,
-##               wipes enemy bullets, heals you a little.
+##   R           Radiant Burst (ultimate): a wave of light hits enemies near you
+##               (bosses take half) and wipes nearby enemy bullets.
 
 @export_group("Sword")
 @export var sword_damage: float = 26.0
-@export var sword_range: float = 220.0
-@export var sword_arc_deg: float = 130.0
+@export var sword_range: float = 165.0
+@export var sword_arc_deg: float = 110.0
 @export var sword_cooldown: float = 0.28
 @export var combo_window: float = 0.65
 
@@ -25,9 +25,9 @@ class_name PlayerCombat extends Node2D
 @export var lightning_jump_range: float = 420.0
 
 @export_group("Radiant Burst (R)")
-@export var radiant_cooldown: float = 40.0
-@export var radiant_damage: float = 160.0
-@export var radiant_radius: float = 1000.0
+@export var radiant_cooldown: float = 60.0
+@export var radiant_damage: float = 90.0
+@export var radiant_radius: float = 650.0
 
 # Upgrade multipliers (set by Player.apply_upgrade)
 var sword_mult := 1.0
@@ -67,8 +67,8 @@ func _ready():
 	_sword.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sword.centered = false
 	_sword.offset = Vector2(-2, -5.5)
-	_sword.scale = Vector2(3.4, 3.4)
-	_sword.position = Vector2(22, 0)
+	_sword.scale = Vector2(2.6, 2.6)
+	_sword.position = Vector2(18, 0)
 	_sword_pivot.add_child(_sword)
 
 func _physics_process(delta):
@@ -128,8 +128,8 @@ func swing() -> void:
 	var finisher := _combo == 3
 	_sword_cd = sword_cooldown * p.fire_rate_mult * (1.6 if finisher else 1.0)
 	var aim := p.aim_direction()
-	var reach := sword_range * sword_reach_mult * (1.3 if finisher else 1.0)
-	var arc := deg_to_rad(sword_arc_deg * (1.35 if finisher else 1.0))
+	var reach := sword_range * sword_reach_mult * (1.2 if finisher else 1.0)
+	var arc := deg_to_rad(sword_arc_deg * (1.25 if finisher else 1.0))
 	var damage := sword_damage * p.damage_mult * sword_mult * (2.0 if finisher else 1.0)
 	var world := p.get_parent()
 	var origin := global_position + Vector2(0, 18)
@@ -150,20 +150,8 @@ func swing() -> void:
 		Fx.impact(world, center - to.normalized() * radius * 0.4, Color(0.7, 0.95, 1.0), 1.2 if finisher else 0.8, 8)
 		hits += 1
 
-	# Cut enemy bullets out of the air
-	var cut := 0
-	for b in get_tree().get_nodes_in_group("BossBullet"):
-		if not is_instance_valid(b) or b.get("_spent"):
-			continue
-		var to: Vector2 = b.global_position - origin
-		if to.length() <= reach + 30.0 and (to.length() < 60.0 or absf(aim.angle_to(to)) <= arc / 2.0 + 0.2):
-			b.cut()
-			cut += 1
-
 	_swing_visual(aim, arc, reach, finisher)
 	Fx.play_sound(world, Fx.synth("whoosh"), randf_range(0.9, 1.15) * (0.75 if finisher else 1.0), -6.0 if finisher else -9.0)
-	if cut > 0:
-		Fx.play_sound(world, Fx.synth("clang"), randf_range(0.95, 1.1), -8.0)
 	if hits > 0:
 		Fx.shake(get_tree(), 0.35 if finisher else 0.12)
 		Fx.slow_motion(get_tree(), 0.08, 0.06 if finisher else 0.035)   # hit-stop
@@ -178,12 +166,12 @@ func _swing_visual(aim: Vector2, arc: float, reach: float, finisher: bool) -> vo
 	if finisher:   # full spin
 		finish = start + TAU * _swing_dir
 	_sword_pivot.rotation = start
-	_sword.scale = Vector2(3.4, 3.4) * (1.25 if finisher else 1.0)
+	_sword.scale = Vector2(2.6, 2.6) * (1.25 if finisher else 1.0)
 	var tween := create_tween()
 	tween.tween_property(_sword_pivot, "rotation", finish, 0.2 if finisher else 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(func():
 		_swinging = false
-		_sword.scale = Vector2(3.4, 3.4))
+		_sword.scale = Vector2(2.6, 2.6))
 
 	var slash := AnimatedSprite2D.new()
 	slash.sprite_frames = PixelArt.slash_frames()
@@ -287,7 +275,7 @@ func cast_radiant() -> void:
 	var world := p.get_parent()
 	var origin := global_position
 	radiant_cooldown_left = radiant_cooldown_total
-	p._iframes_left = maxf(p._iframes_left, 0.8)
+	p._iframes_left = maxf(p._iframes_left, 0.4)
 	Fx.slow_motion(get_tree(), 0.3, 0.4)
 	Fx.play_sound(world, Fx.synth("holy"), 1.0, -2.0)
 	Fx.shake(get_tree(), 0.9)
@@ -316,14 +304,13 @@ func cast_radiant() -> void:
 		var d := c.distance_to(origin)
 		if d > radiant_radius:
 			continue
-		e.take_damage(damage)
+		var is_boss: bool = not e.has_method("stun")
+		e.take_damage(damage * (0.5 if is_boss else 1.0))
 		if "_knockback" in e:
-			e._knockback = (c - origin).normalized() * 1800.0
-		if e.has_method("stun"):
-			e.stun(1.0)
+			e._knockback = (c - origin).normalized() * 1200.0
+		if not is_boss:
+			e.stun(0.5)
 	for b in get_tree().get_nodes_in_group("BossBullet"):
 		if is_instance_valid(b) and b.global_position.distance_to(origin) <= radiant_radius:
 			b.cut()
-	var heal := p.healthMax * 0.1
-	p.currentHealth = minf(p.currentHealth + heal, p.healthMax)
 	Fx.float_text(world, origin + Vector2(0, -100), "RADIANT BURST!", Color(1.0, 0.9, 0.5))

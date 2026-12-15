@@ -3,7 +3,7 @@ class_name StoryArt extends RefCounted
 ## Illustrations for the story screen, drawn in code at 192x108 and shown
 ## scaled up. Each scene has a few frames that loop (flicker, blink, drift).
 ##   StoryArt.frames("cell")  -> Array[Texture2D]
-## Scenes: cell, guard, hall, crypt, sword
+## Intro: cell, guard, hall, crypt, sword.  Ending: freed, stairs, empty, dawn
 
 const W := 192
 const H := 108
@@ -29,6 +29,10 @@ static func _draw(scene: String, f: int) -> Texture2D:
 		"hall": _hall(c, f, rng)
 		"crypt": _crypt(c, f, rng)
 		"sword": _sword(c, f, rng)
+		"freed": _freed(c, f, rng)
+		"stairs": _stairs(c, f, rng)
+		"empty": _empty_cell(c, f, rng)
+		"dawn": _dawn(c, f, rng)
 	return c.tex()
 
 # ---------------------------------------------------------------- shared bits
@@ -305,3 +309,139 @@ static func _sword(c, f: int, rng: RandomNumberGenerator) -> void:
 	_hero(c, 136, 100, f)
 	c.line(131, 88, 122, 84, Color(0.38, 0.4, 0.46), 2)
 	_vignette(c, 0.8)
+
+# ---------------------------------------------------------------- ending
+static func _freed(c, f: int, rng: RandomNumberGenerator) -> void:
+	c.rect(0, 0, W, H, Color(0.02, 0.04, 0.05))
+	_bricks(c, rng, Color(0.15, 0.2, 0.2), Color(0.06, 0.09, 0.09), 14, 72)
+	_floor(c, rng, Color(0.1, 0.14, 0.14), 72)
+	for tx in [24, 168]:
+		_glow(c, tx, 30, 30.0, Color(0.3, 1.0, 0.6), 0.25)
+		_torch(c, tx, 30, f, Color(0.3, 1.0, 0.6))
+	# the Lich's empty robe and crown in a pile of dust
+	c.ellipse(96, 88, 26, 5, Color(0.45, 0.45, 0.42))
+	c.ellipse(96, 86, 18, 4, Color(0.1, 0.13, 0.2))
+	c.ball(90, 84, 4.0, 3.5, Color(0.8, 0.79, 0.73))
+	c.rect(88, 83, 2, 2, Color(0.05, 0.05, 0.05))
+	for i in 5:
+		c.rect(100 + i * 3, 82 - (i % 2) * 2, 2, 3 + (i % 2) * 2, Color(0.9, 0.75, 0.25))
+	c.rect(100, 85, 14, 2, Color(0.9, 0.75, 0.25))
+	c.line(120, 88, 140, 80, Color(0.4, 0.3, 0.2), 2)          # broken staff
+	# freed souls rising
+	for i in 9:
+		var sx := 50 + i * 12 + sin(f * 0.8 + i) * 3.0
+		var sy := fmod(70.0 - i * 9.0 - f * 4.0 + 200.0, 66.0) + 4.0
+		_glow(c, sx, sy, 7.0, Color(0.6, 1.0, 0.9), 0.5)
+		c.ball(sx, sy, 1.8, 1.8, Color(0.85, 1.0, 0.95))
+	# dust drifting
+	for i in 20:
+		c.px(rng.randi_range(66, 126), int(fmod(rng.randf_range(40, 90) - f * 3.0, 50.0)) + 40, Color(0.6, 0.6, 0.55, 0.7))
+	_hero(c, 150, 100, f)
+	_vignette(c, 0.7)
+
+static func _stairs(c, f: int, rng: RandomNumberGenerator) -> void:
+	c.rect(0, 0, W, H, Color(0.03, 0.03, 0.05))
+	_bricks(c, rng, Color(0.18, 0.18, 0.22), Color(0.07, 0.07, 0.1), 0, H)
+	# doorway of daylight at the top
+	var door := Rect2i(120, 6, 30, 26)
+	c.rect(door.position.x - 3, door.position.y - 3, door.size.x + 6, door.size.y + 3, Color(0.3, 0.27, 0.25))
+	for y in door.size.y:
+		var t := float(y) / door.size.y
+		c.rect(door.position.x, door.position.y + y, door.size.x, 1, Color(0.95, 0.85, 0.6).lerp(Color(1.0, 0.97, 0.85), t))
+	_glow(c, 135, 22, 70.0 + f * 2.0, Color(1.0, 0.9, 0.65), 0.45)
+	# light spilling down the stairs
+	for y in range(32, H):
+		var t := float(y - 32) / (H - 32)
+		var x0 := int(lerpf(118, 30, t))
+		var x1 := int(lerpf(152, 110, t))
+		for x in range(x0, x1):
+			var col: Color = c.img.get_pixel(x, y)
+			c.img.set_pixel(x, y, col.lerp(Color(1.0, 0.9, 0.65), 0.18 * (1.0 - t * 0.5)))
+	# the staircase
+	for i in 9:
+		var sx := 20 + i * 12
+		var sy := 100 - i * 8
+		c.rect(sx, sy, 22, 8, Color(0.36, 0.34, 0.36).lightened(i * 0.03))
+		c.rect(sx, sy, 22, 1, Color(0.55, 0.52, 0.5).lightened(i * 0.03))
+	# motes in the light
+	for i in 12:
+		var mx := rng.randi_range(50, 140)
+		var my := int(fmod(rng.randf_range(30, 100) + f * 2.0, 70.0)) + 30
+		c.px(mx, my, Color(1, 0.95, 0.8, 0.8))
+	_hero(c, 70 + f, 70, f)
+	_vignette(c, 0.75)
+
+static func _empty_cell(c, f: int, rng: RandomNumberGenerator) -> void:
+	_bricks(c, rng, Color(0.2, 0.22, 0.28), Color(0.1, 0.1, 0.14), 0, 78)
+	_floor(c, rng, Color(0.13, 0.13, 0.17), 78)
+	_glow(c, 60, 70, 50.0, Color(1.0, 0.7, 0.35), 0.35)
+	# empty straw bed
+	for i in 30:
+		c.line(rng.randi_range(110, 160), rng.randi_range(86, 96), rng.randi_range(110, 160), rng.randi_range(86, 96), Color(0.55, 0.45, 0.2).darkened(rng.randf_range(0.0, 0.4)))
+	# cell door hanging open
+	for bx in range(96, 176, 10):
+		c.rect(bx, 10, 2, 84, Color(0.22, 0.22, 0.27))
+	c.rect(96, 10, 80, 2, Color(0.22, 0.22, 0.27))
+	c.line(96, 10, 80, 20, Color(0.22, 0.22, 0.27), 2)
+	c.line(96, 92, 80, 96, Color(0.22, 0.22, 0.27), 2)
+	# the guard, holding a lantern, scratching his head
+	var gx := 58
+	c.ball(gx, 74, 10.0, 13.0, Color(0.45, 0.2, 0.2))
+	c.rect(gx - 6, 84, 4, 10, Color(0.3, 0.15, 0.15))
+	c.rect(gx + 2, 84, 4, 10, Color(0.3, 0.15, 0.15))
+	c.ball(gx, 56, 6.0, 6.0, Color(0.85, 0.7, 0.55))
+	c.ball(gx, 52, 7.0, 4.0, Color(0.6, 0.62, 0.68))
+	c.rect(gx + 1, 56, 1, 1, Color(0.1, 0.1, 0.1))
+	c.rect(gx + 4, 56, 1, 1, Color(0.1, 0.1, 0.1))
+	var arm: int = [0, -1, 0, 1][f]
+	c.line(gx - 8, 66, gx - 8, 54 + arm, Color(0.45, 0.2, 0.2), 2)        # hand to the helmet
+	c.line(gx + 9, 68, gx + 16, 74, Color(0.45, 0.2, 0.2), 2)
+	c.rect(gx + 14, 74, 5, 7, Color(0.95, 0.75, 0.35))                  # lantern
+	c.rect(gx + 14, 74, 5, 1, Color(0.3, 0.25, 0.2))
+	# "?" above his head, bobbing
+	var qy: int = 34 + [0, -1, -2, -1][f]
+	var q := Color(1.0, 0.9, 0.4)
+	c.rect(gx - 2, qy, 5, 1, q)
+	c.rect(gx + 3, qy + 1, 1, 3, q)
+	c.rect(gx, qy + 4, 3, 1, q)
+	c.rect(gx, qy + 5, 1, 2, q)
+	c.rect(gx, qy + 8, 1, 1, q)
+	_vignette(c, 0.8)
+
+static func _dawn(c, f: int, rng: RandomNumberGenerator) -> void:
+	# sky gradient
+	for y in 70:
+		var t := y / 70.0
+		c.rect(0, y, W, 1, Color(0.25, 0.3, 0.6).lerp(Color(1.0, 0.65, 0.4), t))
+	# sun rising
+	var sun_y := 62 - f
+	_glow(c, 130, sun_y, 50.0, Color(1.0, 0.85, 0.5), 0.55)
+	c.ball(130, sun_y, 11.0, 11.0, Color(1.0, 0.92, 0.65))
+	# clouds drifting
+	for i in 3:
+		var cx := fmod(30.0 + i * 70.0 + f * 1.5, W + 40.0) - 20.0
+		c.ellipse(cx, 18 + i * 8, 16, 3, Color(1.0, 0.8, 0.7, 0.8))
+	# hills
+	for x in W:
+		var h1 := 74 + int(6.0 * sin(x * 0.03) + 3.0 * sin(x * 0.11))
+		c.rect(x, h1, 1, H - h1, Color(0.2, 0.25, 0.3))
+		var h2 := 84 + int(5.0 * sin(x * 0.05 + 1.0))
+		c.rect(x, h2, 1, H - h2, Color(0.13, 0.17, 0.2))
+	# the dungeon entrance behind
+	c.rect(18, 70, 26, 18, Color(0.3, 0.3, 0.33))
+	c.rect(24, 76, 14, 12, Color(0.05, 0.05, 0.07))
+	c.ellipse(31, 76, 7, 4, Color(0.05, 0.05, 0.07))
+	# grass blades
+	for i in 40:
+		var gx := rng.randi_range(0, W - 1)
+		c.line(gx, 100, gx + rng.randi_range(-1, 1), 96, Color(0.25, 0.35, 0.25))
+	# birds
+	for i in 2:
+		var bx := 60 + i * 20 + f * 2
+		var by := 30 + i * 6
+		c.line(bx - 3, by - (f % 2), bx, by, Color(0.15, 0.12, 0.15))
+		c.line(bx, by, bx + 3, by - (f % 2), Color(0.15, 0.12, 0.15))
+	# hero on the hill, sword on the back glowing
+	_hero(c, 96, 92, f)
+	c.line(92, 70, 101, 84, Color(0.55, 0.95, 1.0))
+	_glow(c, 96, 78, 14.0, Color(0.55, 0.95, 1.0), 0.3)

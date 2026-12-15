@@ -11,7 +11,7 @@ extends Node2D
 ## Edit LEVEL_1 / LEVEL_2 to tune. Each wave is a list of [enemy_type, count];
 ## "boss" / "lich" spawn a boss. The last wave of a level must contain its boss.
 
-const CLEAR_SCENE := "res://InGame/GameClearScene.tscn"
+const CLEAR_SCENE := "res://InGame/ending_scene.tscn"   # ending story, then GameClearScene
 const GAME_SCENE := "res://InGame/GameScene.tscn"
 const ENEMY_SCENE := preload("res://InGame/enemy.tscn")
 const BOSS_SCENE := preload("res://InGame/boss.tscn")
