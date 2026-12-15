@@ -492,12 +492,13 @@ func die():
 	Sfx.play(get_parent(), death_sound(), -4.0)
 	Fx.burst(get_parent(), global_position, Color(tint.r * 0.9, tint.g * 0.6, tint.b * 0.6), 10, 240.0, 0.45)
 	GameStats.kills += 1
+	GameStats.on_enemy_killed(elite)
 	get_tree().call_group("player", "on_enemy_killed", global_position)
 	var game = get_parent()
 	if game is Node2D and elite:
 		Pickup.spawn(game, global_position, Pickup.Kind.CARD)
 		Fx.float_text(game, global_position + Vector2(0, -120), "ELITE DOWN!", Color(1.0, 0.82, 0.3))
-	elif game is Node2D and randf() < drop_chance:
+	elif game is Node2D and randf() < drop_chance + GameStats.drop_bonus():
 		Pickup.spawn(game, global_position, Pickup.random_kind())
 	if splits and game != null and game.has_method("spawn_enemy"):
 		for i in 2:

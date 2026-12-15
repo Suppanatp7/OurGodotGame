@@ -116,6 +116,7 @@ func _ready() -> void:
 
 	combat = PlayerCombat.new()
 	add_child(combat)
+	GameStats.apply_shop_bonuses(self)
 	_add_ability_icon("E", PixelArt.icon("storm"), 180, &"lightning_cooldown_left", &"lightning_cooldown_total", &"can_use_lightning", &"lightning_locked")
 	_add_ability_icon("R", PixelArt.icon("radiance"), 320, &"radiant_cooldown_left", &"radiant_cooldown_total", &"can_use_radiant", &"radiant_locked")
 	_add_ability_icon("F", PixelArt.icon("blink"), 460, &"blink_cooldown_left", &"blink_cooldown_total", &"can_use_blink", &"blink_locked")
@@ -533,6 +534,8 @@ var shot_cooldown_left: float:
 
 func apply_upgrade(id: String, quiet: bool = false) -> void:
 	upgrade_levels[id] = upgrade_levels.get(id, 0) + 1
+	if id.begins_with("unlock_") and ["fire", "lightning", "blink", "radiant"].all(func(a): return has_ability(a)):
+		GameStats.unlock("full_kit")
 	if id.begins_with("unlock_") and not quiet:
 		Fx.float_text(get_parent(), global_position + Vector2(0, -110), "NEW ABILITY!", Color(0.8, 0.6, 1.0))
 		Fx.burst(get_parent(), global_position, Color(0.8, 0.6, 1.0), 24, 380.0, 0.6)

@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://InGame/achievements.gd" id="1_s"]
+[ext_resource type="Texture2D" path="res://sprite/Interface_&_Map/bg2.png" id="2_bg"]
+[ext_resource type="AudioStream" path="res://sprite/Audio/game-start-6104.mp3" id="3_click"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bg"]
+texture = ExtResource("2_bg")
+
+[node name="achievements" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_s")
+
+[node name="Panel" type="Panel" parent="."]
+modulate = Color(0.3, 0.3, 0.34, 1)
+layout_mode = 0
+offset_left = -56.0
+offset_top = -89.0
+offset_right = 1970.0
+offset_bottom = 1175.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_bg")
+
+[node name="ButtonClickSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("3_click")

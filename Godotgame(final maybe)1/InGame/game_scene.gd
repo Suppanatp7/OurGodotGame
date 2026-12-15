@@ -97,6 +97,7 @@ func _start_wave(number: int) -> void:
 		return
 	current_wave = number
 	_wave_running = true
+	GameStats.on_wave_started()
 	var is_boss_wave := number == WAVES.size()
 	var title := "BOSS" if is_boss_wave else "WAVE %d" % number
 	if number == 1:
@@ -214,6 +215,7 @@ func _check_wave_cleared() -> void:
 		return
 	Fx.slow_motion(get_tree(), 0.35, 0.45)
 	_hud.show_banner("WAVE CLEARED", false, 1.5)
+	GameStats.on_wave_cleared()
 	Sfx.play(self, "wave_clear", -3.0, 1.0, 0.0)
 	get_tree().create_timer(1.6, false).timeout.connect(_offer_upgrade)
 
@@ -259,6 +261,7 @@ func _offer_upgrade() -> void:
 	add_child(menu)
 
 func on_boss_died():
+	GameStats.on_boss_defeated(level)
 	# Killing the boss wins the level; remaining minions die with it.
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if is_instance_valid(enemy) and enemy != boss and not enemy.get("is_dead") and enemy.has_method("die"):

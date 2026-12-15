@@ -18,12 +18,40 @@ func _ready():
 		if GameStats.best_clear_time > 0.0:
 			best.text += "   FASTEST CLEAR %s" % GameStats.format_time(GameStats.best_clear_time)
 		best.add_theme_font_override("font", FONT)
-		best.add_theme_font_size_override("font_size", 44)
+		best.add_theme_font_size_override("font_size", 34)
 		best.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 		best.add_theme_color_override("font_outline_color", Color.BLACK)
 		best.add_theme_constant_override("outline_size", 8)
-		best.position = Vector2(1095, 880)
+		best.position = Vector2(1000, 965)
+		best.size = Vector2(900, 50)
+		best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(best)
+	# Menu column: START, SETTING, SHOP, ACHIEVEMENTS, EXIT
+	var shop: Button = $SettingButton.duplicate()
+	shop.name = "ShopButton"
+	shop.text = "SHOP"
+	add_child(shop)
+	var trophies: Button = $SettingButton.duplicate()
+	trophies.name = "AchievementsButton"
+	trophies.text = "ACHIEVEMENTS"
+	trophies.add_theme_font_size_override("font_size", 76)
+	add_child(trophies)
+	var column := [$StartButton, $SettingButton, shop, trophies, $ExitButton]
+	for i in column.size():
+		var b: Button = column[i]
+		b.position = Vector2(1090, 270 + i * 135)
+		b.size = Vector2(751, 120)
+	shop.pressed.connect(_go.bind("res://InGame/shop.tscn"))
+	trophies.pressed.connect(_go.bind("res://InGame/achievements.tscn"))
+	for b in [shop, trophies]:
+		b.mouse_entered.connect(_on_button_hover.bind(b, 1.1))
+		b.mouse_exited.connect(_on_button_hover.bind(b, 1.0))
+	if GameStats.souls > 0:
+		var souls := UiStyle.label("SOULS %d" % GameStats.souls, 34, Color(0.55, 0.9, 1.0))
+		souls.position = Vector2(1000, 1012)
+		souls.size = Vector2(900, 50)
+		souls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(souls)
 	$StartButton.pressed.connect(_on_start_pressed)
 	$ExitButton.pressed.connect(_on_exit_pressed)
 	$SettingButton.pressed.connect(_on_setting_pressed)
@@ -123,6 +151,11 @@ func _on_start_pressed():
 	button_click_sound.play()
 	await get_tree().create_timer(0.25).timeout 
 	Transition.change_scene("res://InGame/before_game_scene.tscn")
+
+func _go(path: String) -> void:
+	button_click_sound.play()
+	await get_tree().create_timer(0.25).timeout
+	Transition.change_scene(path)
 
 func _on_setting_pressed():
 	button_click_sound.play()
