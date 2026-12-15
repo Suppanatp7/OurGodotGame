@@ -25,7 +25,11 @@ bg_color = Color(0.6, 0.6, 0.6, 0)
 
 [node name="MainMenu" type="Control" unique_id=960554819]
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_fgk3v")
 
 [node name="Panel" type="Panel" parent="." unique_id=1374741006]
@@ -111,5 +115,5 @@ theme_override_fonts/font = ExtResource("5_3j1qu")
 theme_override_font_sizes/font_size = 250
 text = "L"
 
-[node name="ButtonClickSound" type="AudioStreamPlayer2D" parent="." unique_id=1524144193]
+[node name="ButtonClickSound" type="AudioStreamPlayer" parent="." unique_id=1524144193]
 stream = ExtResource("6_43qyo")

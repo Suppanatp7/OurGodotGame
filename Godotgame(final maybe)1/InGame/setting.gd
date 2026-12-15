@@ -14,6 +14,7 @@ func _on_volume_changed(value: float):
 	AudioServer.set_bus_volume_db(0, linear_to_db(value)) 
 
 func _on_button_hover(button, scale_factor):
+	button.pivot_offset = button.size / 2  # grow from the centre, not the top-left corner
 	var tween = create_tween()
 	tween.tween_property(button, "scale", Vector2(scale_factor, scale_factor), 0.2).set_trans(Tween.TRANS_LINEAR).set_ease(Tween.EASE_OUT)	
 

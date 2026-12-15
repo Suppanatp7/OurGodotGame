@@ -1,77 +1,69 @@
-extends Area2D
+class_name FireSkill extends Area2D
 
-@export var lifetime = 2
-@export var damage_freq = 0.3
-@export var space = 64
+## One flame of the fire skill. Damages every enemy standing in it every damage_freq seconds.
+## Layer: none; mask: enemy.
 
-@export var fire_damage = 15.0
+const DIRECTIONS := [
+	Vector2(0, -1),   # Up
+	Vector2(1, -1),   # Up-Right
+	Vector2(1, 0),    # Right
+	Vector2(1, 1),    # Down-Right
+	Vector2(0, 1),    # Down
+	Vector2(-1, 1),   # Down-Left
+	Vector2(-1, 0),   # Left
+	Vector2(-1, -1),  # Up-Left
+]
+
+@export var lifetime: float = 2.0
+@export var damage_freq: float = 0.3
+@export var fire_damage: float = 15.0
 
 @onready var sprite = $AnimatedSprite2D
 
-var target = null
+var targets: Array[Node2D] = []
 var damage_timer: Timer
 
-var sum = 0
+# Spawns the ring of 8 flames around origin.
+static func spawn_ring(scene: PackedScene, origin: Vector2, parent: Node, spacing: float = 64.0) -> void:
+	if parent == null:
+		push_warning("FireSkill.spawn_ring: parent is null")
+		return
+	for direction in DIRECTIONS:
+		var fire = scene.instantiate()
+		fire.position = origin + direction * spacing
+		fire.rotation = direction.angle()
+		parent.add_child(fire)
 
-func _ready():	
-	connect("body_entered", Callable(self, "_on_body_entered"))
-	connect("body_exited", Callable(self, "_on_body_exited"))
+func _ready():
+	body_entered.connect(_on_body_entered)
+	body_exited.connect(_on_body_exited)
+	sprite.play("fire")
 
 	# ตั้ง Timer ให้ลบ skill อัตโนมัติ
-	var timer = Timer.new()
-	timer.wait_time = lifetime
-	timer.one_shot = true
-	timer.timeout.connect(queue_free)
-	add_child(timer)
-	timer.start()
-	
+	get_tree().create_timer(lifetime, false).timeout.connect(queue_free)
+
 	damage_timer = Timer.new()
-	damage_timer.wait_time = damage_freq 
-	damage_timer.timeout.connect(_on_damage_timer_timeout)
+	damage_timer.wait_time = damage_freq
 	damage_timer.one_shot = false # Make it repeat
+	damage_timer.timeout.connect(_on_damage_timer_timeout)
 	add_child(damage_timer)
 
-# Fire skill
-func fire_skill(position, parent):
-	if parent:
-		var directions = [
-			Vector2(0, -1),   # Up
-			Vector2(1, -1),   # Up-Right
-			Vector2(1, 0),    # Right
-			Vector2(1, 1),    # Down-Right
-			Vector2(0, 1),    # Down
-			Vector2(-1, 1),   # Down-Left
-			Vector2(-1, 0),   # Left
-			Vector2(-1, -1)  # Up-Left
-			]
-
-		for direction in directions:
-			var fire = duplicate()
-			fire.position = position + direction * space # Adjust distance as needed
-			fire.rotation = direction.angle()
-			parent.add_child(fire)
-			
-			if fire.has_node("AnimatedSprite2D"):
-				fire.get_node("AnimatedSprite2D").play("fire")
-	else:
-		print("Parent node is null (player script):")
-
 func _on_body_entered(body):
-	if body.is_in_group("enemy"):
-		target = body
-		damage_timer.start()
+	if body.is_in_group("enemy") and not targets.has(body):
+		targets.append(body)
+		if damage_timer.is_stopped():
+			damage_timer.start()
 
 func _on_damage_timer_timeout():
-	if is_instance_valid(target):
-		if target:
+	for target in targets.duplicate():
+		if is_instance_valid(target) and not target.get("is_dead"):
 			target.take_damage(fire_damage)
-			print(fire_damage)
-			sum += fire_damage
-	else:
+		else:
+			targets.erase(target)
+	if targets.is_empty():
 		damage_timer.stop()
 
-# Time is stop when enermy is not into collision area.
 func _on_body_exited(body):
-	if body == target:
+	targets.erase(body)
+	if targets.is_empty():
 		damage_timer.stop()
-		target = null

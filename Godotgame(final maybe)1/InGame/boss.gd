@@ -4,80 +4,80 @@ extends CharacterBody2D
 @export var stop_distance: float = 20.0
 @onready var shoot_sound = $Shootsound
 @export var healthMax: float = 1000
-@export var knockback_strength: float = 600.0  
+@export var knockback_strength: float = 600.0
+@export var contact_damage: float = 10.0
 @onready var currentHealth: float = healthMax
 @onready var sprite = $AnimatedSprite2D
 @onready var player = get_tree().get_first_node_in_group("player")
-@onready var hitbox = $Hitbox if has_node("Hitbox") else null  
+@onready var hitbox = get_node_or_null("Hitbox")
 
-@onready var bullet_scene = preload("res://InGame/BossBullet.tscn")  
+@onready var bullet_scene = preload("res://InGame/BossBullet.tscn")
 @export var bullet_speed: float = 500.0
-var last_shot_time: float = 0.0
-var shoot_interval: float = 1.0
-var can_shoot: bool = true  
+@export var shoot_interval: float = 1.0
+var shoot_timer: float = 0.0
+
+var is_dead := false
 
 func _ready():
 	if player == null:
-		print("ERROR: Player not found in group 'player'!")
-	
+		push_warning("Boss: player not found in group 'player'")
+
 	if hitbox:
-		hitbox.body_entered.connect(_on_Hitbox_body_entered) 
+		hitbox.body_entered.connect(_on_Hitbox_body_entered)
 	else:
-		print("ERROR: Hitbox not found in Enemy.tscn!")
+		push_warning("Boss: Hitbox node not found")
 
-
-	last_shot_time = Time.get_ticks_msec() / 1000.0 
+func _has_player() -> bool:
+	return is_instance_valid(player) and player.get("is_alive") != false
 
 func _physics_process(delta):
-	if player:
-		var direction = (player.global_position - global_position)
-		var distance = direction.length()
-		
-		if distance > stop_distance:
-			direction = direction.normalized()
-			velocity = direction * speed
-			sprite.play("default")
-		else:
-			velocity = Vector2.ZERO
-		
-		move_and_slide()
+	if is_dead or not _has_player():
+		return
+	var direction = (player.global_position - global_position)
+	var distance = direction.length()
 
-		var current_time = Time.get_ticks_msec() / 1000.0
-		if can_shoot and current_time - last_shot_time >= shoot_interval:
-			shoot_bullet()
-			shoot_sound.play()
-			last_shot_time = current_time
+	if distance > stop_distance:
+		direction = direction.normalized()
+		velocity = direction * speed
+		sprite.play("default")
+	else:
+		velocity = Vector2.ZERO
+
+	move_and_slide()
+
+	shoot_timer += delta
+	if shoot_timer >= shoot_interval:
+		shoot_timer = 0.0
+		shoot_bullet()
 
 func shoot_bullet():
-	can_shoot = false 
 	var bullet = bullet_scene.instantiate()
-	bullet.position = position  
-	var direction = (player.global_position - global_position).normalized()
-	bullet.direction = direction 
-	get_parent().add_child(bullet) 
-	bullet.speed = bullet_speed 
-
-	if bullet.has_node("AnimatedSprite2D"):
-		bullet.get_node("AnimatedSprite2D").play("shootnormal")
-	await get_tree().create_timer(0.1).timeout 
-	can_shoot = true  
-
+	bullet.position = position
+	bullet.direction = (player.global_position - global_position).normalized()
+	bullet.speed = bullet_speed
+	get_parent().add_child(bullet)
+	shoot_sound.play()
 
 func _on_Hitbox_body_entered(body):
-	if body.is_in_group("Bullet"): 
-		body.take_damage(10) 
-		
-	elif body.is_in_group("player"):
-		var knockback_direction = (global_position - player.global_position).normalized()#boucne
-		velocity = knockback_direction * knockback_strength#boucne 
-		move_and_slide()#boucne
-		var knockback_direction1 = (player.global_position - global_position).normalized()#boucne
-		player.velocity = knockback_direction1 * 1000
-		player.move_and_slide()#boucne
-		body.take_damage(10)
+	if is_dead or not body.is_in_group("player") or not body.get("is_alive"):
+		return
+	var knockback_direction = (global_position - body.global_position).normalized()#boucne
+	velocity = knockback_direction * knockback_strength#boucne
+	move_and_slide()#boucne
+	body.velocity = -knockback_direction * 1000
+	body.move_and_slide()#boucne
+	body.take_damage(contact_damage)
 
-func take_damage(damage: int):
-	currentHealth -= damage
-	if currentHealth <= 0:
-		queue_free()
-		get_parent().on_enemy_died()
+func take_damage(damage):
+	if is_dead:
+		return
+	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
+	if currentHealth <= 0.0:
+		die()
+
+func die():
+	is_dead = true
+	var game = get_parent()
+	if game != null and game.has_method("on_enemy_died"):
+		game.on_enemy_died()
+	queue_free()

@@ -16,9 +16,11 @@ bg_color = Color(0.6, 0.6, 0.6, 0)
 
 [node name="time_out_scene" type="Control" unique_id=963240884]
 layout_mode = 3
-anchors_preset = 0
-offset_right = 1921.0
-offset_bottom = 1084.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_7484y")
 
 [node name="Panel" type="Panel" parent="." unique_id=1053993390]
@@ -28,16 +30,11 @@ offset_bottom = 1084.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_1c085")
 
 [node name="gameover" type="Label" parent="." unique_id=1807598307]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+layout_mode = 0
 offset_left = 146.0
 offset_top = 177.0
-offset_right = 23.0
-offset_bottom = -585.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_right = 1920.0
+offset_bottom = 499.0
 theme_override_colors/font_color = Color(1, 0, 0, 1)
 theme_override_colors/font_outline_color = Color(1, 0, 0, 1)
 theme_override_constants/line_spacing = 5
@@ -47,16 +44,11 @@ theme_override_font_sizes/font_size = 300
 text = "GAME OVER"
 
 [node name="timeout" type="Label" parent="." unique_id=668064239]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+layout_mode = 0
 offset_left = 571.0
 offset_top = 506.0
-offset_right = 571.0
-offset_bottom = -256.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_right = 1920.0
+offset_bottom = 828.0
 theme_override_colors/font_color = Color(1, 0, 0, 1)
 theme_override_fonts/font = ExtResource("1_u1epl")
 theme_override_font_sizes/font_size = 150
@@ -75,9 +67,9 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_vwcvn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_1qlpc")
 text = "BACK TO MENU"
 
-[node name="ButtonClickSound" type="AudioStreamPlayer2D" parent="." unique_id=906562913]
+[node name="ButtonClickSound" type="AudioStreamPlayer" parent="." unique_id=906562913]
 stream = ExtResource("3_imig4")
 
-[node name="AudioStreamPlayer2D" type="AudioStreamPlayer2D" parent="." unique_id=601800768]
+[node name="AudioStreamPlayer2D" type="AudioStreamPlayer" parent="." unique_id=601800768]
 stream = ExtResource("4_4kv24")
 autoplay = true

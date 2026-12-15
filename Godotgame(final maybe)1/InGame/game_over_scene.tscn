@@ -16,9 +16,11 @@ bg_color = Color(0.6, 0.6, 0.6, 0)
 
 [node name="GameOverScene" type="Control" unique_id=326782478]
 layout_mode = 3
-anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_npbgj")
 
 [node name="Panel" type="Panel" parent="." unique_id=2060385698]
@@ -28,16 +30,11 @@ offset_bottom = 1084.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_clu6p")
 
 [node name="gameover" type="Label" parent="." unique_id=476192620]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+layout_mode = 0
 offset_left = 146.0
 offset_top = 117.0
-offset_right = 1904.0
-offset_bottom = 399.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_right = 1920.0
+offset_bottom = 439.0
 theme_override_colors/font_color = Color(1, 0, 0, 1)
 theme_override_colors/font_outline_color = Color(1, 0, 0, 1)
 theme_override_constants/line_spacing = 5
@@ -47,16 +44,11 @@ theme_override_font_sizes/font_size = 300
 text = "GAME OVER"
 
 [node name="youdied" type="Label" parent="." unique_id=392948696]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+layout_mode = 0
 offset_left = 601.0
 offset_top = 432.0
-offset_right = 2359.0
-offset_bottom = 714.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_right = 1920.0
+offset_bottom = 754.0
 theme_override_colors/font_color = Color(1, 0, 0, 1)
 theme_override_fonts/font = ExtResource("2_rewen")
 theme_override_font_sizes/font_size = 150
@@ -76,9 +68,9 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_dakqx")
 text = "BACK TO MENU
 "
 
-[node name="ButtonClickSound" type="AudioStreamPlayer2D" parent="." unique_id=1774531872]
+[node name="ButtonClickSound" type="AudioStreamPlayer" parent="." unique_id=1774531872]
 stream = ExtResource("3_8vvxv")
 
-[node name="GameOverSound" type="AudioStreamPlayer2D" parent="." unique_id=1632118433]
+[node name="GameOverSound" type="AudioStreamPlayer" parent="." unique_id=1632118433]
 stream = ExtResource("4_8kwwn")
 autoplay = true

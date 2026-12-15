@@ -18,7 +18,11 @@ bg_color = Color(0.6, 0.6, 0.6, 0)
 
 [node name="setting" type="Control" unique_id=1303586672]
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_r5icv")
 
 [node name="Panel" type="Panel" parent="." unique_id=1968288309]
@@ -70,7 +74,7 @@ max_value = 1.0
 step = 0.05
 value = 1.0
 
-[node name="ButtonClickSound" type="AudioStreamPlayer2D" parent="." unique_id=607536635]
+[node name="ButtonClickSound" type="AudioStreamPlayer" parent="." unique_id=607536635]
 stream = ExtResource("3_yh31h")
 
 [node name="Clickbutton2" type="Sprite2D" parent="." unique_id=1653411093]
@@ -97,4 +101,3 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_6np0u")
 text = "BACK TO MENU
 "
 
-[connection signal="value_changed" from="VolumeSlider" to="." method="_on_volume_slider_value_changed"]

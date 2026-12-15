@@ -1,31 +1,42 @@
 extends Area2D
 
+## Player bullet. Layer "player_bullet"; mask: world, enemy, enemy_bullet.
+
 @export var speed: float = 1000.0
 @export var lifetime: float = 2.0  # ตั้งเวลาให้กระสุนหายอัตโนมัติ
+@export var bullet_damage: float = 10
 
 @onready var sprite = $AnimatedSprite2D
 
 var direction = Vector2.ZERO
-var bullet_damage: int = 10
+var _spent := false  # so one bullet can't hit two things in the same frame
 
 func _ready():
-	connect("body_entered", Callable(self, "_on_body_entered"))
-
-	# ตั้ง Timer ให้กระสุนหายอัตโนมัติ
-	var timer = Timer.new()
-	timer.wait_time = lifetime
-	timer.one_shot = true
-	timer.timeout.connect(queue_free)
-	add_child(timer)
-	timer.start()
+	body_entered.connect(_on_body_entered)
+	area_entered.connect(_on_area_entered)
+	get_tree().create_timer(lifetime, false).timeout.connect(queue_free)
 
 func _process(delta):
 	position += direction * speed * delta
 
 func _on_body_entered(body):
-	if body.is_in_group("BossBullet"): 
-		body.queue_free() 
-		queue_free()  
-	elif body.is_in_group("enemy"):
-		body.take_damage(bullet_damage)
-		queue_free()
+	if _spent:
+		return
+	if body.is_in_group("enemy"):
+		if body.has_method("take_damage"):
+			body.take_damage(bullet_damage)
+		_despawn()
+	elif body is StaticBody2D:  # walls
+		_despawn()
+
+# Player bullets cancel boss bullets.
+func _on_area_entered(area):
+	if _spent:
+		return
+	if area.is_in_group("BossBullet"):
+		area.queue_free()
+		_despawn()
+
+func _despawn():
+	_spent = true
+	queue_free()

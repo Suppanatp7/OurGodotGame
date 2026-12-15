@@ -354,6 +354,8 @@ font = ExtResource("12_p5gml")
 font_size = 60
 
 [node name="player" type="CharacterBody2D" unique_id=1751699712 groups=["player"]]
+collision_layer = 2
+collision_mask = 5
 position = Vector2(0, 1)
 script = ExtResource("1_ih57p")
 
@@ -370,22 +372,24 @@ shape = SubResource("CircleShape2D_88lby")
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1110084664]
 limit_smoothed = true
 
-[node name="healthBar" parent="." unique_id=451837103 instance=ExtResource("8_gcwlw")]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1900000001]
+
+[node name="healthBar" parent="HUD" unique_id=451837103 instance=ExtResource("8_gcwlw")]
 anchors_preset = 0
 anchor_right = 0.0
 anchor_bottom = 0.0
-offset_left = -62.0
-offset_top = 301.0
-offset_right = 922.0
-offset_bottom = 679.0
+offset_left = 898.0
+offset_top = 841.0
+offset_right = 1882.0
+offset_bottom = 1219.0
 grow_horizontal = 1
 grow_vertical = 1
 
-[node name="TimeLabel" parent="." unique_id=1769732456 instance=ExtResource("11_s1dvf")]
-offset_left = -938.0
-offset_top = -526.0
-offset_right = -766.0
-offset_bottom = -462.0
+[node name="TimeLabel" parent="HUD" unique_id=1769732456 instance=ExtResource("11_s1dvf")]
+offset_left = 22.0
+offset_top = 14.0
+offset_right = 194.0
+offset_bottom = 78.0
 label_settings = SubResource("LabelSettings_15mvc")
 
 [node name="ShootSound" type="AudioStreamPlayer2D" parent="." unique_id=1478111833]

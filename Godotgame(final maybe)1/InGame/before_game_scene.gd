@@ -23,6 +23,7 @@ func _ready():
 	StartButton.mouse_exited.connect(_on_button_hover.bind(StartButton, 1.0))
 
 func _on_button_hover(button, scale_factor):
+	button.pivot_offset = button.size / 2  # grow from the centre, not the top-left corner
 	var tween = create_tween()
 	tween.tween_property(button, "scale", Vector2(scale_factor, scale_factor), 0.2).set_trans(Tween.TRANS_LINEAR).set_ease(Tween.EASE_OUT)    
 

@@ -7,7 +7,6 @@
 [ext_resource type="Texture2D" uid="uid://dtb1vksrouv6j" path="res://sprite/Interface_&_Map/walllll.png" id="3_oxyf4"]
 [ext_resource type="PackedScene" uid="uid://qv0brrha4iu" path="res://InGame/boss.tscn" id="3_y4yr6"]
 [ext_resource type="PackedScene" uid="uid://duqkvkl5f2u4a" path="res://InGame/player.tscn" id="4_f6eu6"]
-[ext_resource type="PackedScene" uid="uid://skx4hf5c78oh" path="res://InGame/Bullet.tscn" id="5_xx61v"]
 [ext_resource type="AudioStream" uid="uid://sjxuvja8727u" path="res://sprite/Audio/gamemusic.mp3" id="7_ft55r"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_5of4p"]
@@ -22,7 +21,7 @@ size = Vector2(4531.25, 265.5)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g0is1"]
 size = Vector2(241.5, 3628.69)
 
-[node name="GameScence" type="Node2D" unique_id=44495903]
+[node name="GameScene" type="Node2D" unique_id=44495903]
 position = Vector2(80, 132)
 script = ExtResource("1_1l1n6")
 
@@ -328,9 +327,6 @@ position = Vector2(111, 684)
 [node name="player" parent="." unique_id=1745096351 instance=ExtResource("4_f6eu6")]
 position = Vector2(482, 405)
 
-[node name="Bullet" parent="." unique_id=983248726 instance=ExtResource("5_xx61v")]
-position = Vector2(155934, -22559)
-
 [node name="StaticBody2D" type="StaticBody2D" parent="." unique_id=291549322]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D" unique_id=518903338]
@@ -349,6 +345,6 @@ shape = SubResource("RectangleShape2D_761e8")
 position = Vector2(2882, 441.656)
 shape = SubResource("RectangleShape2D_g0is1")
 
-[node name="AudioStreamPlayer2D" type="AudioStreamPlayer2D" parent="." unique_id=1544819707]
+[node name="Music" type="AudioStreamPlayer" parent="." unique_id=1544819707]
 stream = ExtResource("7_ft55r")
 autoplay = true

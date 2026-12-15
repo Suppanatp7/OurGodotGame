@@ -116,6 +116,8 @@ radius = 86.6944
 radius = 85.4139
 
 [node name="Enemy" type="CharacterBody2D" unique_id=446749009 groups=["enemy"]]
+collision_layer = 4
+collision_mask = 7
 position = Vector2(438, 324)
 scale = Vector2(0.750115, 0.750115)
 script = ExtResource("1_fgjn0")
@@ -132,6 +134,8 @@ position = Vector2(-9.33189, 35.9945)
 shape = SubResource("CircleShape2D_b7vgd")
 
 [node name="Hitbox" type="Area2D" parent="." unique_id=1964411562]
+collision_layer = 0
+collision_mask = 2
 position = Vector2(-248, -28)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox" unique_id=1025463586]
