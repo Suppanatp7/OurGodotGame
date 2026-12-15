@@ -202,11 +202,21 @@ func take_damage(damage):
 		return
 	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
 	Fx.flash(sprite, Fx.COLOR_BOSS_HIT)
-	Fx.damage_number(get_parent(), global_position, damage, Fx.COLOR_BOSS_HIT)
+	# Several hits in one frame show as one number.
+	if _pending_number <= 0.0:
+		_flush_number.call_deferred()
+	_pending_number += damage
 	if currentHealth <= 0.0:
 		die()
 	elif phase == 1 and currentHealth <= healthMax * 0.5:
 		_enrage()
+
+var _pending_number := 0.0
+
+func _flush_number() -> void:
+	if _pending_number > 0.0 and is_inside_tree():
+		Fx.damage_number(get_parent(), global_position, _pending_number, Fx.COLOR_BOSS_HIT)
+	_pending_number = 0.0
 
 func _enrage() -> void:
 	phase = 2

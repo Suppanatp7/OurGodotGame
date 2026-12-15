@@ -12,10 +12,10 @@ const ENEMY_SCENE := preload("res://InGame/enemy.tscn")
 const BOSS_SCENE := preload("res://InGame/boss.tscn")
 
 const WAVES := [
-	[["bat", 4]],
-	[["bat", 5], ["runner", 2]],
-	[["bat", 4], ["runner", 3], ["tank", 2]],
-	[["bat", 3], ["runner", 3], ["tank", 2], ["shooter", 3]],
+	[["bat", 3], ["slime", 2]],
+	[["bat", 3], ["runner", 2], ["skeleton", 2]],
+	[["slime", 2], ["runner", 2], ["tank", 1], ["bomber", 2], ["ghost", 2]],
+	[["bat", 2], ["tank", 2], ["shooter", 2], ["skeleton", 2], ["bomber", 2], ["cultist", 2]],
 	[["boss", 1], ["bat", 3]],
 ]
 
@@ -144,7 +144,23 @@ func _check_wave_cleared() -> void:
 		end_game(CLEAR_SCENE, clear_delay)  # boss wave cleared some other way
 		return
 	_hud.show_banner("WAVE CLEARED", false, 1.5)
-	get_tree().create_timer(wave_break, false).timeout.connect(_start_wave.bind(current_wave + 1))
+	get_tree().create_timer(1.6, false).timeout.connect(_offer_upgrade)
+
+## Between waves: pick 1 of 3 upgrades, then the next wave starts.
+func _offer_upgrade() -> void:
+	if game_ended:
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	var choices := UpgradeMenu.roll_choices(player.upgrade_levels if player else {})
+	if player == null or choices.is_empty() or not player.is_alive:
+		get_tree().create_timer(wave_break, false).timeout.connect(_start_wave.bind(current_wave + 1))
+		return
+	var menu := UpgradeMenu.new().setup(choices, player.upgrade_levels)
+	menu.picked.connect(func(id: String):
+		if is_instance_valid(player):
+			player.apply_upgrade(id)
+		get_tree().create_timer(wave_break - 1.0, false).timeout.connect(_start_wave.bind(current_wave + 1)))
+	add_child(menu)
 
 func on_boss_died():
 	# Killing the boss wins the level; remaining minions die with it.

@@ -67,6 +67,22 @@ var triple_shot_left: float = 0.0
 var rapid_fire_left: float = 0.0
 var _buff_label: Label
 
+# Upgrades picked between waves (see UpgradeMenu.UPGRADES)
+var upgrade_levels := {}
+var damage_mult := 1.0
+var fire_rate_mult := 1.0
+var bullet_scale := 1.0
+var pierce := 0
+var split_shot := false
+var speed_mult := 1.0
+var fire_damage_mult := 1.0
+var lifesteal := 0.0
+var _orbit: OrbitBlades
+
+# Slowed by mummies
+var _slow_mult := 1.0
+var _slow_left := 0.0
+
 func _ready() -> void:
 	timeToLive.timeout.connect(on_game_timer_timeout)
 	timeToLive.start()
@@ -114,7 +130,7 @@ func _physics_process(delta):
 	if direction.length() > 1:
 		direction = direction.normalized()
 
-	velocity = direction * speed + _knockback
+	velocity = direction * speed * speed_mult * _slow_mult + _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, 6000.0 * delta)
 	move_and_slide()
 
@@ -145,7 +161,7 @@ func _input(event):
 		start_dash()
 	if event.is_action_pressed("shoot") and can_shoot:
 		shoot()
-	if event.is_action_released("fireSkill") and can_use_fire_skill:
+	if event.is_action_pressed("fireSkill") and can_use_fire_skill:
 		fire_skill_shooted()
 
 # ---------------------------------------------------------------- dash
@@ -218,12 +234,16 @@ func shoot():
 		var bullet = bullet_scene.instantiate()
 		bullet.position = position
 		bullet.direction = dir.rotated(angle)
+		bullet.bullet_damage *= damage_mult
+		bullet.scale *= bullet_scale
+		bullet.pierce = pierce
+		bullet.split = split_shot
 		get_parent().add_child(bullet)
 		if bullet.has_node("AnimatedSprite2D"):
 			bullet.get_node("AnimatedSprite2D").play("shootnormal")
 	shoot_sound.play()
 
-	var cooldown := shoot_cooldown * (0.5 if rapid_fire_left > 0.0 else 1.0)
+	var cooldown := shoot_cooldown * fire_rate_mult * (0.5 if rapid_fire_left > 0.0 else 1.0)
 	await get_tree().create_timer(cooldown).timeout
 	can_shoot = true
 
@@ -296,6 +316,11 @@ func _process(delta: float) -> void:
 		triple_shot_left = maxf(triple_shot_left - delta, 0.0)
 	if rapid_fire_left > 0.0:
 		rapid_fire_left = maxf(rapid_fire_left - delta, 0.0)
+	if _slow_left > 0.0:
+		_slow_left -= delta
+		if _slow_left <= 0.0:
+			_slow_mult = 1.0
+			player.self_modulate = Color.WHITE
 
 	# Flicker while invulnerable
 	if is_alive:
@@ -310,24 +335,62 @@ func _process(delta: float) -> void:
 
 # Fire skill
 func fire_skill_shooted():
-	casting_fire = true
-	Fireskill_sound.play()
-	var player_velocity = velocity
-	velocity = Vector2.ZERO
-	set_process_input(false) #Stop player's input
-
-	get_tree().paused = true
-	await get_tree().create_timer(0.4).timeout
-	get_tree().paused = false
-	set_process_input(true)
-
-	casting_fire = false
+	# Casts instantly on right-click press. (It used to freeze the whole game for
+	# 0.4 s and only fire on release, which felt like lag.)
 	if not is_alive:
 		return
-	velocity = player_velocity # Restore player's velocity
-	FireSkill.spawn_ring(fire_scene, position, get_parent())
+	Fireskill_sound.play()
+	FireSkill.spawn_ring(fire_scene, position, get_parent(), 64.0, fire_damage_mult)
+	var world := get_parent()
+	Fx.impact(world, global_position, Color(1.0, 0.55, 0.15), 5.0, 0)
+	Fx.burst(world, global_position, Color(1.0, 0.6, 0.15), 30, 700.0, 0.45)
+	Fx.flash(player, Color(1.0, 0.6, 0.2), 0.3)
 	Fx.shake(get_tree(), 0.4)
 	fire_cooldown_left = fire_skill_cooldown
+
+# ---------------------------------------------------------------- upgrades
+func apply_upgrade(id: String) -> void:
+	upgrade_levels[id] = upgrade_levels.get(id, 0) + 1
+	match id:
+		"damage": damage_mult *= 1.3
+		"firerate": fire_rate_mult *= 0.85
+		"split": split_shot = true
+		"pierce": pierce += 1
+		"big":
+			bullet_scale *= 1.25
+			damage_mult *= 1.15
+		"speed": speed_mult *= 1.12
+		"dash": dash_cooldown *= 0.7
+		"inferno":
+			fire_skill_cooldown *= 0.75
+			fire_cooldown_left = minf(fire_cooldown_left, fire_skill_cooldown)
+			fire_damage_mult *= 1.5
+		"vitality":
+			healthMax += 100.0
+			currentHealth = healthMax
+		"vampire": lifesteal += 4.0
+		"orbit":
+			if _orbit == null:
+				_orbit = OrbitBlades.new()
+				add_child(_orbit)
+			_orbit.set_count(upgrade_levels[id])
+	if _orbit:
+		_orbit.damage_mult = damage_mult
+	var info: Array = UpgradeMenu.UPGRADES[id]
+	Fx.flash(player, info[3], 0.4)
+	Fx.float_text(get_parent(), global_position + Vector2(0, -60), info[0] + "!", info[3])
+	Fx.burst(get_parent(), global_position, info[3], 24, 400.0, 0.5)
+
+## Called (group "player") by every enemy that dies.
+func on_enemy_killed(_where: Vector2) -> void:
+	if lifesteal > 0.0 and is_alive and currentHealth < healthMax:
+		currentHealth = minf(currentHealth + lifesteal, healthMax)
+
+## Mummies slow you down for a moment.
+func apply_slow(mult: float, seconds: float) -> void:
+	_slow_mult = mult
+	_slow_left = seconds
+	player.self_modulate = Color(0.85, 0.8, 0.6)
 
 # Time out and game over
 func on_game_timer_timeout():

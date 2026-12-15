@@ -13,6 +13,7 @@ const IMPACT_COLOR := Color(1.0, 0.35, 0.4)
 @onready var sprite = $AnimatedSprite2D
 
 var direction = Vector2.ZERO
+var impact_color := Color(0, 0, 0, 0)  # set by throwers (bones); else from modulate
 var _spent := false
 
 func _ready():
@@ -24,6 +25,8 @@ func _process(delta):
 
 # Shooter bullets are tinted green via modulate; match the impact to it.
 func _color() -> Color:
+	if impact_color.a > 0.0:
+		return impact_color
 	return IMPACT_COLOR if modulate.is_equal_approx(Color.WHITE) else Color(modulate, 1.0)
 
 func _on_body_entered(body):

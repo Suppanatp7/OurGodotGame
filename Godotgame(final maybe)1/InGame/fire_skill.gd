@@ -25,7 +25,7 @@ var targets: Array[Node2D] = []
 var damage_timer: Timer
 
 # Spawns the ring of 8 flames around origin.
-static func spawn_ring(scene: PackedScene, origin: Vector2, parent: Node, spacing: float = 64.0) -> void:
+static func spawn_ring(scene: PackedScene, origin: Vector2, parent: Node, spacing: float = 64.0, damage_mult: float = 1.0) -> void:
 	if parent == null:
 		push_warning("FireSkill.spawn_ring: parent is null")
 		return
@@ -33,6 +33,7 @@ static func spawn_ring(scene: PackedScene, origin: Vector2, parent: Node, spacin
 		var fire = scene.instantiate()
 		fire.position = origin + direction * spacing
 		fire.rotation = direction.angle()
+		fire.fire_damage *= damage_mult
 		parent.add_child(fire)
 
 func _ready():

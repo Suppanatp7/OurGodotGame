@@ -1,0 +1,531 @@
+class_name PixelArt extends RefCounted
+
+## Procedural pixel art. Every new enemy, projectile, effect and upgrade icon is
+## drawn here in code (no image files), frame by frame, then cached.
+## Frames are small (24x24 for enemies) and shown scaled up with nearest filtering.
+##
+##   PixelArt.enemy_frames("slime")  -> SpriteFrames with "default", "attack", "enemydied"
+##   PixelArt.bone_frames()          -> spinning bone projectile
+##   PixelArt.explosion_frames()     -> fireball explosion
+##   PixelArt.blade_texture()        -> orbit blade
+##   PixelArt.icon("damage")         -> 16x16 upgrade icon
+
+const OUTLINE := Color(0.07, 0.05, 0.09)
+
+static var _cache := {}
+
+# ---------------------------------------------------------------- raster helpers
+class Canvas:
+	var img: Image
+	var w: int
+	var h: int
+
+	func _init(width: int, height: int) -> void:
+		w = width
+		h = height
+		img = Image.create(w, h, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+
+	func px(x: int, y: int, c: Color) -> void:
+		if x >= 0 and y >= 0 and x < w and y < h:
+			img.set_pixel(x, y, c)
+
+	func rect(x: int, y: int, rw: int, rh: int, c: Color) -> void:
+		var r := Rect2i(x, y, rw, rh).intersection(Rect2i(0, 0, w, h))
+		if r.has_area():
+			img.fill_rect(r, c)
+
+	func ellipse(cx: float, cy: float, rx: float, ry: float, c: Color) -> void:
+		for y in range(int(floor(cy - ry)), int(ceil(cy + ry)) + 1):
+			for x in range(int(floor(cx - rx)), int(ceil(cx + rx)) + 1):
+				var dx := (x + 0.5 - cx) / rx
+				var dy := (y + 0.5 - cy) / ry
+				if dx * dx + dy * dy <= 1.0:
+					px(x, y, c)
+
+	## Ellipse lit from the top-left, with a small specular highlight.
+	func ball(cx: float, cy: float, rx: float, ry: float, c: Color) -> void:
+		for y in range(int(floor(cy - ry)), int(ceil(cy + ry)) + 1):
+			for x in range(int(floor(cx - rx)), int(ceil(cx + rx)) + 1):
+				var dx := (x + 0.5 - cx) / rx
+				var dy := (y + 0.5 - cy) / ry
+				if dx * dx + dy * dy > 1.0:
+					continue
+				var light := -(dx + dy) * 0.5
+				var col := c.lightened(light * 0.45) if light > 0.0 else c.darkened(-light * 0.55)
+				if (dx + 0.4) * (dx + 0.4) + (dy + 0.45) * (dy + 0.45) < 0.05:
+					col = c.lightened(0.6)
+				col.a = c.a
+				px(x, y, col)
+
+	func ring(cx: float, cy: float, r: float, thick: float, c: Color) -> void:
+		for y in range(int(floor(cy - r)) - 1, int(ceil(cy + r)) + 2):
+			for x in range(int(floor(cx - r)) - 1, int(ceil(cx + r)) + 2):
+				var d := Vector2(x + 0.5 - cx, y + 0.5 - cy).length()
+				if d <= r and d >= r - thick:
+					px(x, y, c)
+
+	func line(x0: float, y0: float, x1: float, y1: float, c: Color, thick: int = 1) -> void:
+		var steps := int(maxf(absf(x1 - x0), absf(y1 - y0))) + 1
+		for i in steps + 1:
+			var t := float(i) / steps
+			var x := int(round(lerpf(x0, x1, t)))
+			var y := int(round(lerpf(y0, y1, t)))
+			if thick <= 1:
+				px(x, y, c)
+			else:
+				rect(x - thick / 2, y - thick / 2, thick, thick, c)
+
+	## 1px outline around everything drawn so far.
+	func outline(c: Color) -> Canvas:
+		var src := img.duplicate()
+		for y in h:
+			for x in w:
+				if src.get_pixel(x, y).a > 0.05:
+					continue
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var q: Vector2i = Vector2i(x, y) + d
+					if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h:
+						var a: float = src.get_pixel(q.x, q.y).a
+						if a > 0.05:
+							img.set_pixel(x, y, Color(c, c.a * minf(1.0, a * 1.3)))
+							break
+		return self
+
+	func tex() -> ImageTexture:
+		return ImageTexture.create_from_image(img)
+
+static func _frames(anims: Dictionary) -> SpriteFrames:
+	# anims: name -> [fps, loop, Array of textures]
+	var sf := SpriteFrames.new()
+	for anim_name in anims:
+		if not sf.has_animation(anim_name):
+			sf.add_animation(anim_name)
+		sf.set_animation_speed(anim_name, anims[anim_name][0])
+		sf.set_animation_loop(anim_name, anims[anim_name][1])
+		for t in anims[anim_name][2]:
+			sf.add_frame(anim_name, t)
+	return sf
+
+static func _cached(key: String, builder: Callable):
+	if not _cache.has(key):
+		_cache[key] = builder.call()
+	return _cache[key]
+
+# ---------------------------------------------------------------- enemies
+static func enemy_frames(kind: String) -> SpriteFrames:
+	match kind:
+		"slime": return _cached("slime", _slime)
+		"skeleton": return _cached("skeleton", _skeleton)
+		"ghost": return _cached("ghost", _ghost)
+		"bomber": return _cached("bomber", _bomber)
+		"cultist": return _cached("cultist", _cultist)
+		"mummy": return _cached("mummy", _mummy)
+		"lich": return _cached("lich", _lich)
+	push_warning("PixelArt: unknown enemy art '%s'" % kind)
+	return _cached("slime", _slime)
+
+static func _poof(size: int = 24) -> Array:
+	var out := []
+	for i in 4:
+		var c := Canvas.new(size, size)
+		var a := 0.9 - i * 0.22
+		var r := 3.0 + i * 2.2
+		var m := size / 2.0
+		for k in 5:
+			var ang := TAU * k / 5.0 + i * 0.4
+			c.ball(m + cos(ang) * r, m + 3 + sin(ang) * r * 0.6, 3.2 - i * 0.4, 3.2 - i * 0.4, Color(0.75, 0.72, 0.78, a))
+		out.append(c.tex())
+	return out
+
+static func _slime() -> SpriteFrames:
+	var body := Color(0.38, 0.82, 0.32)
+	var eye := Color(0.05, 0.12, 0.05)
+	var walk := []
+	for s in [1.0, 0.0, -1.0, 0.0]:
+		var c := Canvas.new(24, 24)
+		var rx: float = 8.5 + 1.5 * s
+		var ry: float = 6.5 - 1.5 * s
+		var lift := 2.0 if s < 0.0 else 0.0
+		var cy: float = 21.0 - ry - lift
+		c.ball(12, cy, rx, ry, body)
+		c.ellipse(12, cy + ry * 0.35, rx * 0.45, ry * 0.3, body.darkened(0.25))   # core
+		c.rect(int(12 - rx * 0.55), int(cy - ry * 0.55), 2, 1, Color(1, 1, 1, 0.9))
+		var ey := int(cy - 1.0)
+		c.rect(9, ey, 1, 2, eye)
+		c.rect(14, ey, 1, 2, eye)
+		c.outline(OUTLINE)
+		walk.append(c.tex())
+	var death := []
+	for i in 4:
+		var c := Canvas.new(24, 24)
+		var a := 1.0 - i * 0.22
+		c.ball(12, 20.5 - i * 0.3, 9.0 + i * 1.2, maxf(3.2 - i * 0.7, 0.9), Color(body, a))
+		for k in 3:  # droplets flying out
+			c.ellipse(12 + (k - 1) * (5 + i * 3), 16 - i * 2 + absf(k - 1) * i, 1.2, 1.2, Color(body, a))
+		c.outline(Color(OUTLINE, a))
+		death.append(c.tex())
+	return _frames({"default": [8, true, walk], "attack": [8, true, walk], "enemydied": [7, false, death]})
+
+static func _skeleton_frame(step: float, bob: int, arm_up: bool) -> ImageTexture:
+	var bone := Color(0.9, 0.87, 0.78)
+	var dark := Color(0.22, 0.18, 0.18)
+	var c := Canvas.new(24, 24)
+	var y0 := bob
+	c.line(11, 17 + y0, 10 - step, 22, bone)
+	c.line(13, 17 + y0, 14 + step, 22, bone)
+	c.rect(int(9 - step), 22, 2, 1, bone)
+	c.rect(int(14 + step), 22, 2, 1, bone)
+	c.rect(10, 16 + y0, 5, 2, bone)
+	c.line(12, 10 + y0, 12, 16 + y0, bone)
+	for ry in [11, 13]:
+		c.line(9, ry + y0, 15, ry + y0, bone)
+	c.line(9, 11 + y0, 8 - step * 0.5, 16 + y0, bone)
+	if arm_up:
+		c.line(15, 11 + y0, 18, 5 + y0, bone)
+		c.line(16, 3 + y0, 20, 5 + y0, bone, 2)    # bone about to be thrown
+	else:
+		c.line(15, 11 + y0, 16 + step * 0.5, 16 + y0, bone)
+	c.ball(12, 6 + y0, 4.5, 4.0, bone)
+	c.rect(10, 6 + y0, 2, 2, dark)
+	c.rect(13, 6 + y0, 2, 2, dark)
+	c.px(10, 6 + y0, Color(1, 0.25, 0.2))
+	c.px(13, 6 + y0, Color(1, 0.25, 0.2))
+	c.rect(11, 9 + y0, 3, 1, dark)
+	c.outline(OUTLINE)
+	return c.tex()
+
+static func _skeleton() -> SpriteFrames:
+	var walk := []
+	for i in 4:
+		walk.append(_skeleton_frame([-2.0, 0.0, 2.0, 0.0][i], [0, 1, 0, 1][i], false))
+	var attack := [_skeleton_frame(0.0, 0, true), _skeleton_frame(0.0, 1, true)]
+	var bone := Color(0.9, 0.87, 0.78)
+	var death := []
+	for k in 4:
+		var c := Canvas.new(24, 24)
+		var a := 1.0 if k < 3 else 0.6
+		var col := Color(bone, a)
+		c.line(5, 22, 11, 21 - (3 - k), col)       # scattered bones
+		c.line(13, 22, 19, 20 + k / 2, col)
+		c.line(8, 19 + k, 15, 21, col)
+		c.ball(12 + k, 8 + k * 4, 4.0, 3.6, col)   # skull drops
+		c.rect(10 + k, 8 + k * 4, 2, 2, Color(0.22, 0.18, 0.18, a))
+		c.rect(13 + k, 8 + k * 4, 2, 2, Color(0.22, 0.18, 0.18, a))
+		c.outline(Color(OUTLINE, a))
+		death.append(c.tex())
+	return _frames({"default": [7, true, walk], "attack": [6, true, attack], "enemydied": [6, false, death]})
+
+static func _ghost_frame(phase: float, alpha: float, dy: int) -> ImageTexture:
+	var body := Color(0.78, 0.88, 1.0, 0.9 * alpha)
+	var face := Color(0.1, 0.1, 0.25, alpha)
+	var c := Canvas.new(24, 24)
+	c.rect(5, 9 + dy, 15, 8, body)
+	for x in range(5, 20):
+		var tail := 17 + int(round(2.0 * sin((x + phase) * 0.9)))
+		c.rect(x, 16 + dy, 1, tail - 16 + 1, body)
+	c.ball(12, 9 + dy, 7.0, 7.0, body)
+	c.rect(9, 8 + dy, 2, 3, face)
+	c.rect(14, 8 + dy, 2, 3, face)
+	c.rect(11, 12 + dy, 3, 2, face)
+	c.px(9, 8 + dy, Color(1, 1, 1, alpha))
+	c.px(14, 8 + dy, Color(1, 1, 1, alpha))
+	c.outline(Color(0.18, 0.25, 0.45, 0.9 * alpha))
+	return c.tex()
+
+static func _ghost() -> SpriteFrames:
+	var walk := []
+	for f in 4:
+		walk.append(_ghost_frame(f * 1.6, 1.0, 0))
+	var attack := [_ghost_frame(0.0, 0.55, 0), _ghost_frame(1.6, 0.3, 0)]
+	var death := []
+	for i in 4:
+		death.append(_ghost_frame(i * 1.6, 1.0 - i * 0.25, -i * 2))
+	return _frames({"default": [7, true, walk], "attack": [8, true, attack], "enemydied": [6, false, death]})
+
+static func _bomber_frame(step: int, spark: int, armed: bool) -> ImageTexture:
+	var c := Canvas.new(24, 24)
+	var body := Color(0.85, 0.22, 0.15) if armed else Color(0.28, 0.27, 0.33)
+	var feet := Color(0.15, 0.12, 0.12)
+	c.rect(8 + step, 20, 3, 2, feet)
+	c.rect(13 - step, 20, 3, 2, feet)
+	c.ball(12, 14, 7.5, 7.0, body)
+	c.rect(9, 13, 2, 2, Color(1, 0.85, 0.2))
+	c.rect(13, 13, 2, 2, Color(1, 0.85, 0.2))
+	c.line(8, 11, 11, 12, Color(0.05, 0.05, 0.05))
+	c.line(16, 11, 13, 12, Color(0.05, 0.05, 0.05))
+	c.rect(10, 6, 4, 2, Color(0.45, 0.45, 0.5))
+	c.line(12, 6, 14, 3, Color(0.55, 0.4, 0.2))
+	var sparks := [Color(1, 0.95, 0.4), Color(1, 0.55, 0.1), Color(1, 1, 1)]
+	c.px(15, 2, sparks[spark % 3])
+	c.px(14, 1, sparks[(spark + 1) % 3])
+	c.px(16, 3, sparks[(spark + 2) % 3])
+	c.px(16, 1, sparks[spark % 3])
+	c.outline(OUTLINE)
+	return c.tex()
+
+static func _bomber() -> SpriteFrames:
+	var walk := []
+	for i in 4:
+		walk.append(_bomber_frame([-1, 1, -1, 1][i], i, false))
+	var armed := [_bomber_frame(0, 0, true), _bomber_frame(0, 1, false)]
+	return _frames({"default": [10, true, walk], "attack": [14, true, armed], "enemydied": [10, false, _poof()]})
+
+static func _cultist_frame(bob: int, orb_dy: int, casting: bool, eyes: bool, glow: float) -> ImageTexture:
+	var robe := Color(0.42, 0.2, 0.58)
+	var trim := Color(0.85, 0.7, 0.25)
+	var hand := Color(0.85, 0.75, 0.7)
+	var c := Canvas.new(24, 24)
+	for y in range(9, 23):
+		var hw := 3.0 + (y - 9) * 0.45
+		c.rect(int(round(12 - hw)), y, int(round(hw * 2)), 1, robe.darkened(0.18 if y > 18 else 0.0))
+	c.rect(6, 22, 12, 1, trim)
+	c.line(12, 13, 12, 21, trim)
+	c.ball(12, 7 + bob, 5.0, 5.0, robe)
+	c.ellipse(12, 8 + bob, 3.0, 2.6, Color(0.05, 0.03, 0.08))
+	if eyes:
+		c.px(11, 8 + bob, Color(0.7, 1.0, 0.4))
+		c.px(13, 8 + bob, Color(0.7, 1.0, 0.4))
+	var orb := Color(1.0, 0.45, 0.95)
+	if casting:
+		c.rect(5, 6, 2, 2, hand)
+		c.rect(17, 6, 2, 2, hand)
+		c.line(7, 12, 6, 8, robe)
+		c.line(17, 12, 18, 8, robe)
+		c.ball(12, 1.5, 2.0 + glow, 2.0 + glow, orb)
+		c.px(12, 1, Color(1, 1, 1))
+	else:
+		c.rect(6, 14, 2, 2, hand)
+		c.rect(17, 14, 2, 2, hand)
+		c.ball(19, 10 + orb_dy, 2.0, 2.0, orb)
+		c.px(19, 10 + orb_dy, Color(1, 1, 1))
+	c.outline(OUTLINE)
+	return c.tex()
+
+static func _cultist() -> SpriteFrames:
+	var idle := []
+	for i in 4:
+		idle.append(_cultist_frame([0, 0, 1, 1][i], [0, -1, -2, -1][i], false, i != 3, 0.0))
+	var cast := [_cultist_frame(0, 0, true, true, 0.0), _cultist_frame(0, 0, true, true, 1.0)]
+	var death := []
+	for k in 4:
+		var c := Canvas.new(24, 24)
+		var a := 1.0 - k * 0.2
+		var robe := Color(0.42, 0.2, 0.58, a)
+		c.ellipse(12, 21, 6 + k * 1.5, 3.0 - k * 0.4, robe)
+		c.ball(12, 13 + k * 2.5, 5.0 - k * 0.6, 4.0 - k * 0.6, robe)
+		c.ball(12 + k * 2, 8 - k * 2, 1.5, 1.5, Color(1.0, 0.45, 0.95, a))   # orb floats away
+		c.outline(Color(OUTLINE, a))
+		death.append(c.tex())
+	return _frames({"default": [6, true, idle], "attack": [8, true, cast], "enemydied": [6, false, death]})
+
+# Level 2 (crypt) enemies
+static func _mummy_frame(step: float, bob: int, reach: bool) -> ImageTexture:
+	var wrap := Color(0.82, 0.76, 0.6)
+	var dark := wrap.darkened(0.35)
+	var c := Canvas.new(24, 24)
+	c.rect(int(9 - step), 17 + bob, 3, 6 - bob, wrap)
+	c.rect(int(13 + step), 17 + bob, 3, 6 - bob, wrap)
+	c.ball(12, 13 + bob, 5.0, 6.0, wrap)
+	c.ball(12, 6 + bob, 4.0, 4.0, wrap)
+	for y in [5, 9, 12, 15, 18]:
+		c.line(7, y + bob, 17, y + 1 + bob, dark)
+	c.px(10, 6 + bob, Color(1, 0.8, 0.2))
+	c.px(14, 6 + bob, Color(1, 0.8, 0.2))
+	var arm_y := 9 if reach else 13
+	c.line(16, 11 + bob, 21, arm_y + bob, wrap, 2)
+	c.line(8, 11 + bob, 3, arm_y + bob, wrap, 2)
+	c.line(20, arm_y + bob + 1, 22, arm_y + bob + 3, dark)  # loose bandage
+	c.outline(OUTLINE)
+	return c.tex()
+
+static func _mummy() -> SpriteFrames:
+	var walk := []
+	for i in 4:
+		walk.append(_mummy_frame([-1.0, 0.0, 1.0, 0.0][i], [0, 1, 0, 1][i], i % 2 == 0))
+	var death := []
+	for k in 4:
+		var c := Canvas.new(24, 24)
+		var a := 1.0 - k * 0.22
+		var wrap := Color(0.82, 0.76, 0.6, a)
+		c.ellipse(12, 21, 7 + k, 2.5, wrap)
+		c.ball(12, 14 + k * 2, 5.0 - k, 6.0 - k * 1.2, wrap)
+		for s in 3:
+			c.line(6 + s * 5, 21 - k * 2 - s, 8 + s * 5 + k, 23 - s, Color(0.6, 0.55, 0.42, a))
+		c.outline(Color(OUTLINE, a))
+		death.append(c.tex())
+	return _frames({"default": [6, true, walk], "attack": [6, true, walk], "enemydied": [6, false, death]})
+
+# Second boss: the Lich (48x48)
+static func _lich_frame(bob: int, cast: float, eye: float) -> ImageTexture:
+	var robe := Color(0.16, 0.2, 0.3)
+	var trim := Color(0.35, 0.9, 0.75)
+	var bone := Color(0.88, 0.86, 0.8)
+	var c := Canvas.new(48, 48)
+	for y in range(16, 46):
+		var hw := 7.0 + (y - 16) * 0.45
+		c.rect(int(round(24 - hw)), y, int(round(hw * 2)), 1, robe.lightened(0.05 if (y / 3) % 2 == 0 else 0.0))
+	c.rect(11, 45, 26, 1, trim)
+	c.line(24, 22, 24, 44, trim)
+	c.ball(24, 18 + bob, 9.0, 6.0, robe.lightened(0.1))           # shoulders
+	c.ball(24, 11 + bob, 6.5, 6.5, bone)                           # skull
+	c.rect(20, 10 + bob, 3, 3, Color(0.05, 0.05, 0.08))
+	c.rect(26, 10 + bob, 3, 3, Color(0.05, 0.05, 0.08))
+	c.px(21, 11 + bob, Color(0.4, 1, 0.85, eye))
+	c.px(27, 11 + bob, Color(0.4, 1, 0.85, eye))
+	c.rect(21, 15 + bob, 7, 1, Color(0.2, 0.18, 0.18))
+	for i in 5:                                                    # crown
+		c.line(18 + i * 3, 5 + bob, 18 + i * 3, 3 + bob - (i % 2) * 2, Color(0.9, 0.75, 0.25))
+	c.rect(18, 5 + bob, 13, 2, Color(0.9, 0.75, 0.25))
+	# staff with a soul gem
+	c.line(40, 8 + bob, 40, 46, Color(0.4, 0.3, 0.2), 2)
+	c.ball(40, 6 + bob, 3.0 + cast, 3.0 + cast, Color(0.3, 1.0, 0.8))
+	c.px(39, 5 + bob, Color(1, 1, 1))
+	c.line(33, 22 + bob, 39, 18 + bob, bone, 2)                    # hand on staff
+	c.line(15, 22 + bob, 10, 28 + bob - int(cast * 6), bone, 2)
+	c.outline(OUTLINE)
+	return c.tex()
+
+static func _lich() -> SpriteFrames:
+	var idle := []
+	for i in 4:
+		idle.append(_lich_frame([0, 1, 2, 1][i], 0.0, 1.0))
+	var cast := [_lich_frame(0, 1.0, 1.0), _lich_frame(-1, 2.0, 0.6)]
+	return _frames({"default": [5, true, idle], "attack": [8, true, cast], "enemydied": [6, false, _poof(48)]})
+
+# ---------------------------------------------------------------- projectiles / effects
+static func bone_frames() -> SpriteFrames:
+	return _cached("bone", func():
+		var bone := Color(0.92, 0.89, 0.8)
+		var frames := []
+		for i in 4:
+			var a := i * PI / 4.0
+			var c := Canvas.new(14, 14)
+			var d := Vector2(cos(a), sin(a)) * 4.0
+			var n := Vector2(-d.y, d.x).normalized() * 1.3
+			c.line(7 - d.x, 7 - d.y, 7 + d.x, 7 + d.y, bone, 2)
+			for e in [-1.0, 1.0]:
+				var p: Vector2 = Vector2(7, 7) + d * e * 1.1
+				c.ball(p.x + n.x, p.y + n.y, 1.5, 1.5, bone)
+				c.ball(p.x - n.x, p.y - n.y, 1.5, 1.5, bone)
+			c.outline(OUTLINE)
+			frames.append(c.tex())
+		return _frames({"default": [14, true, frames]}))
+
+static func soul_frames() -> SpriteFrames:
+	return _cached("soul", func():
+		var frames := []
+		for i in 4:
+			var c := Canvas.new(14, 14)
+			c.ellipse(7, 7, 5.5, 5.5, Color(0.3, 1.0, 0.8, 0.35))
+			c.ball(7, 7, 3.5 + (i % 2) * 0.5, 3.5 + (i % 2) * 0.5, Color(0.5, 1.0, 0.85))
+			c.px(6, 6, Color(1, 1, 1))
+			c.px(int(7 + cos(i * PI / 2) * 5), int(7 + sin(i * PI / 2) * 5), Color(0.8, 1, 0.95))
+			frames.append(c.tex())
+		return _frames({"default": [12, true, frames]}))
+
+static func explosion_frames() -> SpriteFrames:
+	return _cached("explosion", func():
+		var frames := []
+		for i in 7:
+			var t := i / 6.0
+			var c := Canvas.new(32, 32)
+			var r := 4.0 + 11.0 * t
+			if i >= 2:  # smoke puffs
+				for k in 7:
+					var ang := TAU * k / 7.0 + t
+					c.ball(16 + cos(ang) * r * 0.9, 16 + sin(ang) * r * 0.9, 3.0 + t * 2, 3.0 + t * 2, Color(0.35, 0.32, 0.35, 0.9 - t * 0.8))
+			if i < 6:
+				c.ellipse(16, 16, r, r, Color(1.0, 0.45, 0.1, 1.0 - t * 0.5))
+				c.ellipse(16, 16, r * 0.68, r * 0.68, Color(1.0, 0.78, 0.2, 1.0 - t * 0.4))
+				c.ellipse(16, 16, r * 0.38, r * 0.38, Color(1.0, 1.0, 0.85, 1.0 - t))
+			frames.append(c.tex())
+		return _frames({"default": [16, false, frames]}))
+
+static func blade_texture() -> Texture2D:
+	return _cached("blade", func():
+		var c := Canvas.new(16, 16)
+		var steel := Color(0.8, 0.85, 0.95)
+		for k in 4:
+			var a := k * PI / 2.0
+			var tip := Vector2(8, 8) + Vector2(cos(a), sin(a)) * 7.0
+			var side := Vector2(8, 8) + Vector2(cos(a + 0.6), sin(a + 0.6)) * 3.0
+			c.line(8, 8, tip.x, tip.y, steel, 2)
+			c.line(side.x, side.y, tip.x, tip.y, steel.darkened(0.25))
+		c.ball(8, 8, 2.5, 2.5, Color(0.55, 0.85, 1.0))
+		c.outline(OUTLINE)
+		return c.tex())
+
+static func dust_texture() -> Texture2D:
+	return _cached("dust", func():
+		var c := Canvas.new(8, 8)
+		c.ellipse(4, 4, 3.5, 3.0, Color(0.8, 0.78, 0.74, 0.8))
+		c.ellipse(3, 3, 1.5, 1.2, Color(0.95, 0.93, 0.9, 0.9))
+		return c.tex())
+
+# ---------------------------------------------------------------- upgrade icons
+static func icon(id: String) -> Texture2D:
+	return _cached("icon_" + id, func(): return _draw_icon(id))
+
+static func _draw_icon(id: String) -> Texture2D:
+	var c := Canvas.new(16, 16)
+	match id:
+		"damage":
+			c.line(4, 11, 12, 3, Color(0.85, 0.88, 0.95), 2)
+			c.line(3, 9, 7, 13, Color(0.9, 0.7, 0.2), 2)
+			c.rect(2, 13, 2, 2, Color(0.6, 0.35, 0.15))
+			c.px(12, 3, Color(1, 1, 1))
+		"firerate":
+			var y := Color(1.0, 0.9, 0.25)
+			c.line(10, 1, 5, 8, y, 2)
+			c.line(5, 8, 10, 8, y, 2)
+			c.line(10, 8, 6, 15, y, 2)
+		"split":
+			for p in [Vector2(3, 4), Vector2(8, 2), Vector2(13, 4)]:
+				c.line(8, 14, p.x, p.y, Color(0.4, 0.6, 0.9))
+				c.ball(p.x, p.y, 2.2, 2.2, Color(0.5, 0.85, 1.0))
+		"pierce":
+			c.ring(8, 8, 6, 1.6, Color(0.95, 0.35, 0.35))
+			c.line(1, 8, 14, 8, Color(0.85, 0.88, 0.95), 2)
+			c.line(11, 5, 14, 8, Color(0.85, 0.88, 0.95), 2)
+			c.line(11, 11, 14, 8, Color(0.85, 0.88, 0.95), 2)
+		"big":
+			c.ball(8, 8, 6.5, 6.5, Color(0.45, 0.75, 1.0))
+		"speed":
+			c.rect(5, 2, 4, 8, Color(0.55, 0.35, 0.2))
+			c.rect(5, 10, 8, 3, Color(0.45, 0.28, 0.15))
+			c.line(1, 4, 4, 4, Color(1, 1, 1))
+			c.line(0, 7, 4, 7, Color(1, 1, 1))
+			c.line(1, 10, 4, 10, Color(1, 1, 1))
+		"dash":
+			var cyan := Color(0.45, 0.9, 1.0)
+			c.line(2, 3, 7, 8, cyan, 2)
+			c.line(7, 8, 2, 13, cyan, 2)
+			c.line(8, 3, 13, 8, cyan, 2)
+			c.line(13, 8, 8, 13, cyan, 2)
+		"inferno":
+			c.ball(8, 10, 5.0, 5.0, Color(1.0, 0.45, 0.1))
+			c.line(8, 1, 8, 7, Color(1.0, 0.45, 0.1), 2)
+			c.line(4, 4, 5, 8, Color(1.0, 0.45, 0.1), 2)
+			c.line(12, 4, 11, 8, Color(1.0, 0.45, 0.1), 2)
+			c.ball(8, 11, 2.8, 2.8, Color(1.0, 0.85, 0.3))
+		"vitality":
+			var red := Color(0.95, 0.2, 0.25)
+			c.ball(5, 6, 3.6, 3.6, red)
+			c.ball(11, 6, 3.6, 3.6, red)
+			for y in range(7, 15):
+				var hw := int(7 - (y - 7))
+				c.rect(8 - hw, y, hw * 2, 1, red.darkened(0.05 * (y - 7)))
+			c.px(4, 4, Color(1, 1, 1))
+		"vampire":
+			c.ball(8, 10, 4.5, 4.5, Color(0.65, 0.05, 0.1))
+			c.line(8, 2, 5, 8, Color(0.65, 0.05, 0.1), 2)
+			c.line(8, 2, 11, 8, Color(0.65, 0.05, 0.1), 2)
+			c.px(6, 9, Color(1, 0.6, 0.6))
+		"orbit":
+			c.ring(8, 8, 6.5, 1.0, Color(0.6, 0.7, 0.85, 0.7))
+			c.ball(8, 8, 2.5, 2.5, Color(0.8, 0.8, 0.85))
+			c.line(12, 1, 14, 6, Color(0.85, 0.9, 1.0), 2)
+			c.line(11, 4, 15, 3, Color(0.85, 0.9, 1.0), 2)
+	c.outline(OUTLINE)
+	return c.tex()
