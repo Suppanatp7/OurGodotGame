@@ -21,6 +21,7 @@ const UPGRADES := {
 	"inferno":  ["INFERNO",      "Fire Ring (Q): -25% cooldown,\n+50% burn damage", 3, Color(1.0, 0.5, 0.15)],
 	"sword":    ["SWORD MASTERY", "Sword: +30% damage,\n+15% reach", 3, Color(0.6, 0.95, 1.0)],
 	"storm":    ["STORM CALLER", "Lightning (E): +2 jumps,\n-20% cooldown", 2, Color(0.55, 0.8, 1.0)],
+	"phantom":  ["PHANTOM STEP", "Shadow Blink (F): -25%\ncooldown, +50% damage", 2, Color(0.75, 0.6, 1.0)],
 	"radiance": ["RADIANCE",     "Radiant Burst (R): -25%\ncooldown, +40% damage", 2, Color(1.0, 0.88, 0.5)],
 	"vitality": ["VITALITY",     "+100 max HP\nand full heal",       3, Color(0.95, 0.3, 0.35)],
 	"vampire":  ["BLOODTHIRST",  "Heal 4 HP per kill",               3, Color(0.75, 0.1, 0.2)],

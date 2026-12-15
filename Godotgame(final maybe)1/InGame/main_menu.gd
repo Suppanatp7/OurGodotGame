@@ -8,6 +8,7 @@ var _lamps: Array[Sprite2D] = []
 var _time := 0.0
 
 func _ready():
+	Jukebox.play("menu")
 	_build_ambience()
 	if OS.has_feature("web"):
 		$ExitButton.hide()  # quitting does nothing in a browser tab

@@ -295,6 +295,15 @@ func _light_fuse() -> void:
 	tween.tween_property(sprite, "scale", sprite.scale * 1.3, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	get_tree().create_timer(0.75, false).timeout.connect(_explode)
 
+## Each kind of enemy dies with its own sound.
+func death_sound() -> String:
+	match enemy_type:
+		"bat": return "die_bat"
+		"slime", "slime_small": return "die_slime"
+		"skeleton", "mummy": return "die_bone"
+		"ghost", "cultist": return "die_ghost"
+	return "die"
+
 func _explode() -> void:
 	if _exploded or not is_inside_tree():
 		return
@@ -312,6 +321,7 @@ func _explode() -> void:
 	boom.animation_finished.connect(boom.queue_free)
 	Fx.impact(world, center, Color(1.0, 0.55, 0.15), 4.0, 24)
 	Fx.shake(get_tree(), 0.6)
+	Sfx.play(world, "explode", -2.0)
 	if _has_player() and player.global_position.distance_to(center) < BOMB_RADIUS and not player.get("invulnerable"):
 		player.apply_knockback((player.global_position - center).normalized() * 2000.0)
 		player.take_damage(BOMB_DAMAGE)
@@ -365,6 +375,8 @@ func take_damage(damage):
 		return
 	currentHealth = clampf(currentHealth - damage, 0.0, healthMax)
 	Fx.flash(sprite)
+	if currentHealth > 0.0:
+		Sfx.play(get_parent(), "hit", -7.0, 1.25 if scale.x < 0.9 else 1.0)
 	# Several hits in one frame (fire ring, split shots) show as one number.
 	if _pending_number <= 0.0:
 		_flush_number.call_deferred()
@@ -392,6 +404,7 @@ func die():
 	sprite.position = ART_OFFSET if art != "" else sprite.position
 	sprite.play("enemydied")
 	Fx.shake(get_tree(), 0.2)
+	Sfx.play(get_parent(), death_sound(), -4.0)
 	Fx.burst(get_parent(), global_position, Color(tint.r * 0.9, tint.g * 0.6, tint.b * 0.6), 10, 240.0, 0.45)
 	GameStats.kills += 1
 	get_tree().call_group("player", "on_enemy_killed", global_position)

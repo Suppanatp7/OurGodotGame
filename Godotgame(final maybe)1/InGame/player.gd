@@ -118,6 +118,7 @@ func _ready() -> void:
 	add_child(combat)
 	_add_ability_icon("E", PixelArt.icon("storm"), 180, &"lightning_cooldown_left", &"lightning_cooldown_total", &"can_use_lightning")
 	_add_ability_icon("R", PixelArt.icon("radiance"), 320, &"radiant_cooldown_left", &"radiant_cooldown_total", &"can_use_radiant")
+	_add_ability_icon("F", PixelArt.icon("blink"), 460, &"blink_cooldown_left", &"blink_cooldown_total", &"can_use_blink")
 
 func _add_ability_icon(key: String, tex: Texture2D, x: float, left: StringName, total: StringName, ready_prop: StringName) -> void:
 	var icon := Control.new()
@@ -276,11 +277,53 @@ func shoot():
 		get_parent().add_child(bullet)
 		if bullet.has_node("AnimatedSprite2D"):
 			bullet.get_node("AnimatedSprite2D").play("shootnormal")
-	shoot_sound.play()
+	_shoot_animation(dir)
 
 	var cooldown := shoot_cooldown * fire_rate_mult * (0.5 if rapid_fire_left > 0.0 else 1.0)
 	await get_tree().create_timer(cooldown).timeout
 	can_shoot = true
+
+## Right-click cast: a muzzle flash pops on the aim side, a ring of light
+## spreads, and the body kicks back a little.
+var _recoil_tween: Tween
+
+func _shoot_animation(dir: Vector2) -> void:
+	var world := get_parent()
+	Sfx.play(world, "shoot", -9.0)
+	var muzzle_pos := global_position + Vector2(0, 14) + dir * 52.0
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var flash := AnimatedSprite2D.new()
+	flash.sprite_frames = PixelArt.muzzle_frames()
+	flash.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	flash.scale = Vector2(3.2, 3.2) * clampf(bullet_scale, 1.0, 1.6)
+	flash.rotation = dir.angle()
+	flash.material = add
+	flash.z_index = 6
+	world.add_child(flash)
+	flash.global_position = muzzle_pos
+	flash.play("default")
+	flash.animation_finished.connect(flash.queue_free)
+	var ring := Sprite2D.new()
+	ring.texture = Pickup._glow_texture()
+	ring.modulate = Color(0.5, 0.9, 1.0, 0.8)
+	ring.material = add
+	ring.scale = Vector2(0.25, 0.25)
+	ring.z_index = 5
+	world.add_child(ring)
+	ring.global_position = muzzle_pos
+	var grow := ring.create_tween().set_parallel(true)
+	grow.tween_property(ring, "scale", Vector2(0.9, 0.9), 0.18)
+	grow.tween_property(ring, "modulate:a", 0.0, 0.18)
+	grow.chain().tween_callback(ring.queue_free)
+	# recoil: body pushed back against the aim, then settles
+	if _recoil_tween and _recoil_tween.is_valid():
+		_recoil_tween.kill()
+	player.offset = Vector2.ZERO
+	var back := -dir * 5.0 / maxf(absf(player.scale.x), 0.01)
+	_recoil_tween = create_tween()
+	_recoil_tween.tween_property(player, "offset", back, 0.04)
+	_recoil_tween.tween_property(player, "offset", Vector2.ZERO, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # ---------------------------------------------------------------- health
 func take_damage(damage):
@@ -291,6 +334,7 @@ func take_damage(damage):
 	GameStats.damage_taken += damage
 	_iframes_left = maxf(_iframes_left, hurt_iframes)
 	Fx.flash(player, Fx.COLOR_PLAYER_HIT, 0.25)
+	Sfx.play(get_parent(), "hurt", -3.0)
 	Fx.damage_number(get_parent(), global_position, damage, Fx.COLOR_PLAYER_HIT)
 	Fx.shake(get_tree(), 0.45)
 	if currentHealth <= 0.0:
@@ -492,6 +536,9 @@ func apply_upgrade(id: String, quiet: bool = false) -> void:
 		"storm":
 			combat.lightning_jumps += 2
 			combat.lightning_cd_mult *= 0.8
+		"phantom":
+			combat.blink_cd_mult *= 0.75
+			combat.blink_dmg_mult *= 1.5
 		"radiance":
 			combat.radiant_cd_mult *= 0.75
 			combat.radiant_dmg_mult *= 1.4

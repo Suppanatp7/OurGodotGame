@@ -155,7 +155,7 @@ func _on_body_entered(body):
 	set_deferred("monitoring", false)
 	var color: Color = LIQUID_COLORS[kind]
 	Fx.burst(get_parent(), global_position, color, 20)
-	Fx.play_sound(get_parent(), PICKUP_SOUND, 1.6)
+	Sfx.play(get_parent(), "pickup", -4.0)
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(self, "scale", Vector2(1.6, 1.6), 0.15)
 	tween.tween_property(self, "modulate:a", 0.0, 0.15)

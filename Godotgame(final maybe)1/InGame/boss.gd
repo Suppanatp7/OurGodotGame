@@ -252,6 +252,7 @@ func die():
 	Fx.shake(get_tree(), 0.9)
 	Fx.slow_motion(get_tree(), 0.3, 1.0)
 	Fx.burst(get_parent(), global_position, Color(1, 0.85, 0.2), 40, 600.0, 0.8)
+	Sfx.play(get_parent(), "boss_roar", 0.0, 1.3, 0.0)
 	var game = get_parent()
 	if game != null and game.has_method("on_boss_died"):
 		game.on_boss_died()

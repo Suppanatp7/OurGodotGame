@@ -5,6 +5,7 @@ extends Control
 @onready var back_menu_button = $BacktoMenuButton  # Reference to the button
 
 func _ready():
+	Jukebox.stop(1.5)   # this screen plays its own jingle
 	gameclear_text.modulate.a = 0
 	back_menu_button.modulate.a = 0
 	var retry_button = _make_retry_button("PLAY AGAIN")  

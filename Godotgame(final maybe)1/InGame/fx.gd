@@ -245,6 +245,7 @@ static func explosion(world: Node, global_pos: Vector2, size: float = 1.0) -> vo
 	boom.global_position = global_pos
 	boom.play("default")
 	boom.animation_finished.connect(boom.queue_free)
+	Sfx.play(world, "explode", -4.0 + size * 2.0, clampf(1.2 - size * 0.15, 0.6, 1.2))
 
 static func shake(tree: SceneTree, amount: float) -> void:
 	if tree:

@@ -37,6 +37,7 @@ var _diff_hint: Label
 var _leaving := false
 
 func _ready():
+	Jukebox.play("story")
 	for old in [$story1, $story2, $story3]:
 		old.hide()   # replaced by the illustrated pages
 	StartButton.hide()
@@ -173,7 +174,7 @@ func _build_final() -> void:
 	keys.alignment = BoxContainer.ALIGNMENT_CENTER
 	keys.position = Vector2(0, 700)
 	keys.size = Vector2(1920, 60)
-	for pair in [["LMB", "SWORD"], ["RMB", "SHOOT"], ["SPACE", "DASH"], ["Q", "FIRE"], ["E", "LIGHTNING"], ["R", "BURST"]]:
+	for pair in [["LMB", "SWORD"], ["RMB", "SHOOT"], ["SPACE", "DASH"], ["Q", "FIRE"], ["E", "LIGHTNING"], ["F", "BLINK"], ["R", "BURST"]]:
 		keys.add_child(UiStyle.keycap(pair[0], 26))
 		var l := UiStyle.label(pair[1] + "   ", 28)
 		keys.add_child(l)

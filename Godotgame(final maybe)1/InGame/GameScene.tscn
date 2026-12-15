@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://46xk5rpv8dh1" path="res://InGame/game_scene.gd" id="1_1l1n6"]
 [ext_resource type="Script" path="res://InGame/dungeon_map.gd" id="2_dmap"]
 [ext_resource type="PackedScene" uid="uid://duqkvkl5f2u4a" path="res://InGame/player.tscn" id="4_f6eu6"]
-[ext_resource type="AudioStream" uid="uid://sjxuvja8727u" path="res://sprite/Audio/gamemusic.mp3" id="7_ft55r"]
 
 [node name="GameScene" type="Node2D" unique_id=44495903]
 position = Vector2(80, 132)
@@ -15,6 +14,3 @@ script = ExtResource("2_dmap")
 [node name="player" parent="." unique_id=1745096351 instance=ExtResource("4_f6eu6")]
 position = Vector2(482, 405)
 
-[node name="Music" type="AudioStreamPlayer" parent="." unique_id=1544819707]
-stream = ExtResource("7_ft55r")
-autoplay = true

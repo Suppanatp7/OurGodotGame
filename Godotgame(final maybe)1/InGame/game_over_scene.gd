@@ -6,6 +6,7 @@ extends Control
 @onready var back_menu_button = $BacktoMenuButton
 
 func _ready():
+	Jukebox.stop(1.5)   # this screen plays its own jingle
 	gameover_text.modulate.a = 0
 	youdied_text.modulate.a = 0
 	back_menu_button.modulate.a = 0

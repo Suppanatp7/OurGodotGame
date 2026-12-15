@@ -7,6 +7,8 @@ class_name PlayerCombat extends Node2D
 ##               swinging. (It does not block bullets: dodge, dash or use Q.)
 ##   E           Chain Lightning: hits the enemy nearest the cursor and jumps to
 ##               more enemies, stunning them.
+##   F           Shadow Blink: teleport toward the cursor, slashing every enemy
+##               on the way and leaving violet afterimages.
 ##   R           Radiant Burst (ultimate): a wave of light hits enemies near you
 ##               (bosses take half) and wipes nearby enemy bullets.
 
@@ -24,6 +26,12 @@ class_name PlayerCombat extends Node2D
 @export var lightning_range: float = 800.0
 @export var lightning_jump_range: float = 420.0
 
+@export_group("Shadow Blink (F)")
+@export var blink_cooldown: float = 6.0
+@export var blink_distance: float = 430.0
+@export var blink_damage: float = 45.0
+@export var blink_width: float = 70.0     # how close to the path an enemy must be
+
 @export_group("Radiant Burst (R)")
 @export var radiant_cooldown: float = 60.0
 @export var radiant_damage: float = 90.0
@@ -35,10 +43,17 @@ var sword_reach_mult := 1.0
 var lightning_cd_mult := 1.0
 var radiant_cd_mult := 1.0
 var radiant_dmg_mult := 1.0
+var blink_cd_mult := 1.0
+var blink_dmg_mult := 1.0
 
 # Cooldowns, read by the HUD icons
 var lightning_cooldown_left := 0.0
 var radiant_cooldown_left := 0.0
+var blink_cooldown_left := 0.0
+var blink_cooldown_total: float:
+	get: return blink_cooldown * blink_cd_mult
+var can_use_blink: bool:
+	get: return p.is_alive and blink_cooldown_left <= 0.0 and not p.is_dashing
 var lightning_cooldown_total: float:
 	get: return lightning_cooldown * lightning_cd_mult
 var radiant_cooldown_total: float:
@@ -76,6 +91,7 @@ func _physics_process(delta):
 	_combo_timer = maxf(_combo_timer - delta, 0.0)
 	lightning_cooldown_left = maxf(lightning_cooldown_left - delta, 0.0)
 	radiant_cooldown_left = maxf(radiant_cooldown_left - delta, 0.0)
+	blink_cooldown_left = maxf(blink_cooldown_left - delta, 0.0)
 	if not p.is_alive:
 		_sword_pivot.visible = false
 		return
@@ -96,6 +112,11 @@ func _input(event):
 			cast_lightning()
 		else:
 			_not_ready()
+	if event.is_action_pressed("ability_f"):
+		if can_use_blink:
+			cast_blink()
+		else:
+			_not_ready()
 	if event.is_action_pressed("ability_r"):
 		if can_use_radiant:
 			cast_radiant()
@@ -104,6 +125,100 @@ func _input(event):
 
 func _not_ready() -> void:
 	Fx.play_sound(p.get_parent(), Fx.synth("clang"), 0.6, -14.0)
+
+# ---------------------------------------------------------------- shadow blink
+func cast_blink() -> void:
+	var world := p.get_parent()
+	var start := p.global_position
+	var aim := p.aim_direction()
+	var want := minf(blink_distance, maxf(80.0, (p.get_global_mouse_position() - start).length()))
+	# walk the path in small steps and stop before any wall (enemies don't block)
+	var travel := 0.0
+	var step := 16.0
+	var xform := p.global_transform
+	while travel + step <= want:
+		if p.test_move(xform, aim * step):
+			break
+		xform.origin += aim * step
+		travel += step
+	if travel < 24.0:
+		_not_ready()
+		return
+	blink_cooldown_left = blink_cooldown_total
+	var finish := start + aim * travel
+
+	# afterimages along the path
+	var frame_tex: Texture2D = null
+	var body: AnimatedSprite2D = p.player
+	if body and body.sprite_frames:
+		frame_tex = body.sprite_frames.get_frame_texture(body.animation, body.frame)
+	var count := 5
+	for i in count:
+		var ghost := Sprite2D.new()
+		ghost.texture = frame_tex
+		ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ghost.scale = body.global_scale if body else Vector2.ONE
+		ghost.flip_h = body.flip_h if body else false
+		ghost.modulate = Color(0.7, 0.45, 1.0, 0.65 - i * 0.08)
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		ghost.material = add
+		ghost.z_index = 4
+		world.add_child(ghost)
+		ghost.global_position = (body.global_position if body else start) + aim * travel * (float(i) / count)
+		var fade := ghost.create_tween()
+		fade.tween_interval(0.03 * i)
+		fade.tween_property(ghost, "modulate:a", 0.0, 0.35)
+		fade.tween_callback(ghost.queue_free)
+
+	# slash trail
+	var trail := Line2D.new()
+	trail.points = PackedVector2Array([start + Vector2(0, 18), finish + Vector2(0, 18)])
+	trail.width = 34.0
+	trail.default_color = Color(0.7, 0.45, 1.0, 0.75)
+	trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	trail.end_cap_mode = Line2D.LINE_CAP_ROUND
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	trail.material = add_mat
+	trail.z_index = 3
+	world.add_child(trail)
+	var core := Line2D.new()
+	core.points = trail.points
+	core.width = 8.0
+	core.default_color = Color(1, 0.95, 1.0, 0.9)
+	trail.add_child(core)
+	var shrink := trail.create_tween().set_parallel(true)
+	shrink.tween_property(trail, "width", 0.0, 0.3)
+	shrink.tween_property(core, "width", 0.0, 0.3)
+	shrink.chain().tween_callback(trail.queue_free)
+
+	Fx.burst(world, start + Vector2(0, 18), Color(0.7, 0.45, 1.0), 14, 260.0, 0.4)
+	p.global_position = finish
+	p.velocity = Vector2.ZERO
+	p._iframes_left = maxf(p._iframes_left, 0.35)
+	Fx.burst(world, finish + Vector2(0, 18), Color(0.85, 0.7, 1.0), 18, 320.0, 0.45)
+	Sfx.play(world, "blink", -3.0)
+
+	# slash everything near the path
+	var damage := blink_damage * p.damage_mult * blink_dmg_mult
+	var hits := 0
+	var a := start + Vector2(0, 18)
+	var b := finish + Vector2(0, 18)
+	for e in _living_enemies():
+		var c := body_center(e)
+		var closest := Geometry2D.get_closest_point_to_segment(c, a, b)
+		if closest.distance_to(c) > blink_width + body_radius(e):
+			continue
+		e.take_damage(damage)
+		if e.has_method("stun"):
+			e.stun(0.4)
+		Fx.impact(world, c, Color(0.8, 0.6, 1.0), 1.0, 8)
+		hits += 1
+	if hits > 0:
+		Sfx.play(world, "sword_hit", -3.0, 0.8)
+		Fx.shake(get_tree(), 0.25)
+		Fx.slow_motion(get_tree(), 0.15, 0.06)
 
 # ---------------------------------------------------------------- helpers
 ## Centre and radius of an enemy's body (its collision circle).
@@ -145,6 +260,7 @@ func swing() -> void:
 		if dist > radius and absf(aim.angle_to(to)) > arc / 2.0 + atan2(radius, dist):
 			continue
 		e.take_damage(damage)
+		Sfx.play(world, "sword_hit", -5.0 if not finisher else -2.0, 0.85 if finisher else 1.0)
 		if finisher and "_knockback" in e:
 			e._knockback = to.normalized() * 1400.0
 		Fx.impact(world, center - to.normalized() * radius * 0.4, Color(0.7, 0.95, 1.0), 1.2 if finisher else 0.8, 8)

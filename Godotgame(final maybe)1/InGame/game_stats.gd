@@ -35,6 +35,7 @@ var best_score := 0
 var best_clear_time := 0.0   # seconds; 0 = never cleared
 var master_volume := 1.0
 var music_volume := 0.8
+var ending := "win"   # which story the ending scene tells: win / died / timeout
 var sfx_volume := 1.0
 var fullscreen := false
 

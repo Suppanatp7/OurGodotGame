@@ -1,17 +1,48 @@
 extends Control
 
-## Ending story, shown after the Lich is defeated (before the clear screen).
+## Ending story, told before the results screen. GameStats.ending picks it:
+##   win     - the Lich is defeated (then the clear screen)
+##   died    - the monsters got you (then the game over screen)
+##   timeout - the guard came back (then the time-out screen)
 ## Same style as the opening: code-drawn animated pictures (StoryArt) and
 ## typewriter text. Click / Space: finish the line, then next page.
-## The last page shows THE END, then CONTINUE goes to the results.
 
-const CLEAR_SCENE := "res://InGame/GameClearScene.tscn"
-const PAGES := [
-	["freed", "The Lich crumbles to dust. One by one, the souls it held drift free."],
-	["stairs", "Behind its throne, a stairway climbs toward a pale light. For the first time in years, you smell fresh air."],
-	["empty", "Far below, the guard returns from his break... to an empty cell."],
-	["dawn", "Dawn breaks over the hills. You are free, and the light goes with you."],
-]
+const ENDINGS := {
+	"win": {
+		"next": "res://InGame/GameClearScene.tscn",
+		"title": "THE END", "color": Color(1.0, 0.82, 0.25),
+		"sub": "THANK YOU FOR PLAYING LIGHT LONE", "music": "ending",
+		"pages": [
+			["freed", "The Lich crumbles to dust. One by one, the souls it held drift free."],
+			["stairs", "Behind its throne, a stairway climbs toward a pale light. For the first time in years, you smell fresh air."],
+			["empty", "Far below, the guard returns from his break... to an empty cell."],
+			["dawn", "Dawn breaks over the hills. You are free, and the light goes with you."],
+		],
+	},
+	"died": {
+		"next": "res://InGame/game_over_scene.tscn",
+		"title": "YOU FELL", "color": Color(1.0, 0.3, 0.25),
+		"sub": "THE LIGHT WILL WAIT FOR YOU", "music": "sad",
+		"pages": [
+			["fallen", "Your light flickers... and goes out. You fall onto the cold stone."],
+			["eyes", "In the dark, the monsters gather around the fading sword."],
+			["back", "You wake up back in your cell. The lock is new, and the sword is gone... for now."],
+		],
+	},
+	"timeout": {
+		"next": "res://InGame/time_out_scene.tscn",
+		"title": "CAUGHT", "color": Color(1.0, 0.6, 0.2),
+		"sub": "ESCAPE FASTER NEXT TIME", "music": "sad",
+		"pages": [
+			["returns", "Footsteps echo down the hall. The guard's break is over."],
+			["caught", "His lantern finds you before you find the way out."],
+			["back", "The cell door slams shut behind you. Maybe tomorrow night..."],
+		],
+	},
+}
+
+var _ending: Dictionary = ENDINGS.get(GameStats.ending, ENDINGS["win"])
+var PAGES: Array = _ending["pages"]
 const CHARS_PER_SEC := 42.0
 const ART_POS := Vector2(480, 40)
 const ART_SIZE := Vector2(960, 540)
@@ -34,11 +65,11 @@ var _finished := false
 var _leaving := false
 
 func _ready():
-	Fx.play_sound(self, Fx.synth("holy"), 0.75, -6.0)
+	Jukebox.play(_ending["music"])
 	var frame := Panel.new()
 	frame.position = ART_POS - Vector2(10, 10)
 	frame.size = ART_SIZE + Vector2(20, 20)
-	frame.add_theme_stylebox_override("panel", UiStyle.box(Color(0, 0, 0), Color(0.55, 0.45, 0.25), 5, 6))
+	frame.add_theme_stylebox_override("panel", UiStyle.box(Color(0, 0, 0), (_ending["color"] as Color).darkened(0.45), 5, 6))
 	add_child(frame)
 	_art = TextureRect.new()
 	_art.position = ART_POS
@@ -83,14 +114,14 @@ func _ready():
 	add_child(_skip)
 
 	# Final page: THE END over the picture, then a button to the results
-	_the_end = UiStyle.label("THE END", 150, UiStyle.GOLD)
+	_the_end = UiStyle.label(_ending["title"], 150, _ending["color"])
 	_the_end.add_theme_constant_override("outline_size", 16)
 	_the_end.position = Vector2(0, 200)
 	_the_end.size = Vector2(1920, 200)
 	_the_end.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_the_end.modulate.a = 0.0
 	add_child(_the_end)
-	_thanks = UiStyle.label("THANK YOU FOR PLAYING LIGHT LONE", 36, UiStyle.TEXT)
+	_thanks = UiStyle.label(_ending["sub"], 36, UiStyle.TEXT)
 	_thanks.position = Vector2(0, 760)
 	_thanks.size = Vector2(1920, 50)
 	_thanks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -168,7 +199,7 @@ func _finish() -> void:
 	tween.tween_property(_the_end, "scale", Vector2.ONE, 1.6).set_delay(0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_thanks, "modulate:a", 1.0, 0.8).set_delay(1.4)
 	tween.tween_property(_done_button, "modulate:a", 1.0, 0.8).set_delay(1.8)
-	Fx.play_sound(self, Fx.synth("holy"), 1.0, -4.0)
+	Sfx.play(self, "win_sting" if GameStats.ending == "win" else "lose_sting", 0.0, 1.0)
 
 func _unhandled_input(event):
 	if _leaving:
@@ -183,4 +214,4 @@ func _to_results() -> void:
 	_leaving = true
 	button_click_sound.play()
 	await get_tree().create_timer(0.25).timeout
-	Transition.change_scene(CLEAR_SCENE)
+	Transition.change_scene(_ending["next"])

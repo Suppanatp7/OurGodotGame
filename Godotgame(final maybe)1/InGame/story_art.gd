@@ -4,6 +4,7 @@ class_name StoryArt extends RefCounted
 ## scaled up. Each scene has a few frames that loop (flicker, blink, drift).
 ##   StoryArt.frames("cell")  -> Array[Texture2D]
 ## Intro: cell, guard, hall, crypt, sword.  Ending: freed, stairs, empty, dawn
+## Bad endings: fallen, eyes, back (died) / returns, caught, back (time out)
 
 const W := 192
 const H := 108
@@ -33,6 +34,11 @@ static func _draw(scene: String, f: int) -> Texture2D:
 		"stairs": _stairs(c, f, rng)
 		"empty": _empty_cell(c, f, rng)
 		"dawn": _dawn(c, f, rng)
+		"fallen": _fallen(c, f, rng)
+		"eyes": _eyes(c, f, rng)
+		"returns": _guard_returns(c, f, rng)
+		"caught": _caught(c, f, rng)
+		"back": _back_in_cell(c, f, rng)
 	return c.tex()
 
 # ---------------------------------------------------------------- shared bits
@@ -445,3 +451,139 @@ static func _dawn(c, f: int, rng: RandomNumberGenerator) -> void:
 	_hero(c, 96, 92, f)
 	c.line(92, 70, 101, 84, Color(0.55, 0.95, 1.0))
 	_glow(c, 96, 78, 14.0, Color(0.55, 0.95, 1.0), 0.3)
+
+# ---------------------------------------------------------------- bad endings
+## The guard standing, lantern in hand (used by the time-out ending).
+static func _standing_guard(c, gx: int, gy: int, f: int, lantern_lit: bool = true) -> void:
+	c.ball(gx, gy - 18, 10.0, 13.0, Color(0.45, 0.2, 0.2))
+	var step: int = [0, 1, 0, -1][f]
+	c.rect(gx - 6, gy - 8, 4, 8 + step, Color(0.3, 0.15, 0.15))
+	c.rect(gx + 2, gy - 8, 4, 8 - step, Color(0.3, 0.15, 0.15))
+	c.ball(gx, gy - 36, 6.0, 6.0, Color(0.85, 0.7, 0.55))
+	c.ball(gx, gy - 40, 7.0, 4.0, Color(0.6, 0.62, 0.68))
+	c.rect(gx - 7, gy - 39, 14, 2, Color(0.5, 0.52, 0.58))
+	c.rect(gx - 3, gy - 36, 1, 1, Color(0.1, 0.1, 0.1))
+	c.rect(gx + 2, gy - 36, 1, 1, Color(0.1, 0.1, 0.1))
+	c.line(gx + 9, gy - 24, gx + 15, gy - 16, Color(0.45, 0.2, 0.2), 2)
+	if lantern_lit:
+		_glow(c, gx + 16, gy - 12, 34.0 + f * 1.5, Color(1.0, 0.75, 0.35), 0.4)
+	c.rect(gx + 13, gy - 16, 6, 8, Color(0.95, 0.75, 0.35) if lantern_lit else Color(0.4, 0.35, 0.3))
+	c.rect(gx + 13, gy - 16, 6, 1, Color(0.3, 0.25, 0.2))
+
+static func _fallen(c, f: int, rng: RandomNumberGenerator) -> void:
+	_bricks(c, rng, Color(0.17, 0.17, 0.21), Color(0.07, 0.07, 0.1), 0, 70)
+	_floor(c, rng, Color(0.11, 0.11, 0.14), 70)
+	# the hero lying on the floor
+	var cloak := Color(0.38, 0.4, 0.46)
+	c.ellipse(86, 90, 18, 4, Color(0.03, 0.03, 0.05))
+	c.ellipse(84, 86, 16, 5, cloak.darkened(0.15))
+	c.ball(102, 84, 5.0, 4.5, cloak)
+	c.ellipse(104, 84, 2.5, 2.5, Color(0.05, 0.05, 0.08))
+	# the eye slit flickers out
+	if f == 0 or f == 2:
+		c.rect(104, 84, 2, 1, Color(0.55, 0.95, 1.0, 0.5 if f == 2 else 0.9))
+	# sword dropped, its glow dying
+	var a: float = [0.35, 0.25, 0.3, 0.15][f]
+	_glow(c, 128, 92, 22.0, Color(0.55, 0.95, 1.0), a)
+	c.line(116, 95, 140, 89, Color(0.75, 0.82, 0.85), 2)
+	c.line(119, 96, 117, 91, Color(0.85, 0.7, 0.3), 1)
+	# red embers of the last hit drifting away
+	for i in 8:
+		var ex := 70 + i * 6 + int(sin(f + i) * 2.0)
+		var ey := int(fmod(80.0 - i * 7.0 - f * 3.0 + 100.0, 50.0)) + 30
+		c.px(ex, ey, Color(0.9, 0.3, 0.2, 0.7))
+	_vignette(c, 0.95)
+
+static func _eyes(c, f: int, rng: RandomNumberGenerator) -> void:
+	c.rect(0, 0, W, H, Color(0.02, 0.02, 0.03))
+	# the dim sword in the middle, almost out
+	_glow(c, 96, 74, 26.0 - f, Color(0.55, 0.95, 1.0), 0.22)
+	c.line(84, 78, 108, 72, Color(0.45, 0.55, 0.6), 2)
+	# eyes all around, blinking at different times
+	var colors := [Color(1.0, 0.25, 0.2), Color(1.0, 0.8, 0.2), Color(0.6, 1.0, 0.4), Color(0.9, 0.4, 1.0)]
+	for i in 16:
+		var ex := rng.randi_range(8, W - 14)
+		var ey := rng.randi_range(10, 70)
+		if Vector2(ex - 96, ey - 70).length() < 30:
+			continue
+		if (i + f) % 5 == 0:
+			continue   # blinking
+		var col: Color = colors[i % colors.size()]
+		var gap := rng.randi_range(4, 7)
+		c.rect(ex, ey, 2, 1, col)
+		c.rect(ex + gap, ey, 2, 1, col)
+		_glow(c, ex + gap / 2.0, ey, 5.0, col, 0.15)
+	# shapes creeping closer (bottom silhouettes)
+	for i in 5:
+		var sx := 20 + i * 38
+		var sh := 14 + (i % 3) * 6 + (f % 2)
+		c.ellipse(sx, H - 4, 14, sh, Color(0.05, 0.05, 0.07))
+
+static func _guard_returns(c, f: int, rng: RandomNumberGenerator) -> void:
+	# a long corridor in perspective, the guard walking toward you
+	c.rect(0, 0, W, H, Color(0.04, 0.04, 0.06))
+	for y in H:
+		var t := absf(y - 50.0) / 58.0
+		var half := int(lerpf(14, 110, t))
+		var shade := Color(0.16, 0.15, 0.18).darkened(0.6 - t * 0.6)
+		c.rect(96 - half, y, half * 2, 1, shade)
+	for i in 8:
+		var y := 50 + int(pow(i / 8.0, 1.6) * 58)
+		c.rect(0, y, W, 1, Color(0.1, 0.1, 0.12))
+	for side in [-1, 1]:
+		for i in 4:
+			var t := i / 4.0
+			_torch(c, 96 + side * int(lerpf(20, 80, t)), int(lerpf(42, 20, t)), (f + i) % 4, Color(1.0, 0.6, 0.25))
+	var scale_step := f
+	_standing_guard(c, 96, 76 + scale_step, f)
+	# "!" over his head
+	var e := Color(1.0, 0.35, 0.25)
+	c.rect(95, 22, 2, 7, e)
+	c.rect(95, 31, 2, 2, e)
+	_vignette(c, 0.8)
+
+static func _caught(c, f: int, rng: RandomNumberGenerator) -> void:
+	_bricks(c, rng, Color(0.2, 0.18, 0.18), Color(0.09, 0.08, 0.08), 0, 74)
+	_floor(c, rng, Color(0.13, 0.12, 0.12), 74)
+	# lantern light on the hero, a huge guard shadow on the wall
+	c.ellipse(70, 46, 26, 40, Color(0.06, 0.05, 0.05))
+	c.ball(70, 12, 12.0, 10.0, Color(0.06, 0.05, 0.05))
+	_standing_guard(c, 140, 98, f)
+	_glow(c, 60, 82, 30.0, Color(1.0, 0.75, 0.35), 0.35)
+	# the hero frozen, hands up
+	_hero(c, 60, 96, 0)
+	c.line(53, 84, 50, 76, Color(0.38, 0.4, 0.46), 2)
+	c.line(67, 84, 70, 76, Color(0.38, 0.4, 0.46), 2)
+	# sweat drop / shock lines
+	if f % 2 == 0:
+		c.line(46, 70, 43, 66, Color(1, 1, 1, 0.8))
+		c.line(74, 70, 77, 66, Color(1, 1, 1, 0.8))
+	_vignette(c, 0.85)
+
+static func _back_in_cell(c, f: int, rng: RandomNumberGenerator) -> void:
+	_bricks(c, rng, Color(0.2, 0.22, 0.28), Color(0.1, 0.1, 0.14), 0, 78)
+	_floor(c, rng, Color(0.13, 0.13, 0.17), 78)
+	# rain through the window this time
+	c.rect(120, 14, 24, 16, Color(0.06, 0.07, 0.1))
+	for i in 8:
+		var rx := 121 + (i * 3 + f * 5) % 22
+		var ry := 15 + (i * 5 + f * 4) % 12
+		c.line(rx, ry, rx - 1, ry + 3, Color(0.5, 0.6, 0.8, 0.7))
+	for bx in [124, 130, 136, 142]:
+		c.rect(bx, 14, 2, 16, Color(0.3, 0.3, 0.36))
+	for i in 30:
+		c.line(rng.randi_range(60, 110), rng.randi_range(86, 96), rng.randi_range(60, 110), rng.randi_range(86, 96), Color(0.55, 0.45, 0.2).darkened(rng.randf_range(0.0, 0.4)))
+	_hero(c, 88, 92, f, true)
+	# a brand-new lock on the bars, shining
+	for bx in range(4, W, 22):
+		c.rect(bx, 0, 3, H, Color(0.16, 0.16, 0.2))
+		c.rect(bx, 0, 1, H, Color(0.32, 0.32, 0.38))
+	c.rect(0, 6, W, 3, Color(0.16, 0.16, 0.2))
+	c.rect(0, 58, W, 3, Color(0.16, 0.16, 0.2))
+	c.rect(150, 54, 12, 12, Color(0.85, 0.7, 0.3))
+	c.ring(156, 52, 4.0, 1.5, Color(0.7, 0.7, 0.75))
+	c.rect(155, 58, 2, 4, Color(0.2, 0.15, 0.1))
+	if f == 1:
+		c.px(152, 56, Color(1, 1, 1))
+		c.px(153, 55, Color(1, 1, 0.85))
+	_vignette(c, 0.9)

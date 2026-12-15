@@ -516,6 +516,25 @@ static func slash_frames() -> SpriteFrames:
 			frames.append(c.tex())
 		return _frames({"default": [30, false, frames]}))
 
+## Muzzle flash for the right-click shot: a cyan star that pops and fades.
+## Points along +x (rotate it to the aim).
+static func muzzle_frames() -> SpriteFrames:
+	return _cached("muzzle", func():
+		var frames := []
+		for f in 4:
+			var c := Canvas.new(24, 24)
+			var t := f / 3.0
+			var size := 10.0 - t * 5.0
+			var a := 1.0 - t * 0.7
+			var glow := Color(0.45, 0.85, 1.0, 0.5 * a)
+			c.ball(12, 12, size * 0.8, size * 0.8, glow)
+			c.line(12, 12, 12 + size * 1.2, 12, Color(0.85, 0.97, 1.0, a), 3)
+			c.line(12, 12 - size * 0.7, 12, 12 + size * 0.7, Color(0.6, 0.9, 1.0, a * 0.8), 1)
+			c.line(12 + size * 0.5, 12 - size * 0.5, 12 + size * 0.5, 12 + size * 0.5, Color(0.6, 0.9, 1.0, a * 0.6), 1)
+			c.ball(12, 12, size * 0.35 + 1, size * 0.35 + 1, Color(1, 1, 1, a))
+			frames.append(c.tex())
+		return _frames({"default": [24, false, frames]}))
+
 # ---------------------------------------------------------------- upgrade icons
 static func icon(id: String) -> Texture2D:
 	return _cached("icon_" + id, func(): return _draw_icon(id))
@@ -541,6 +560,14 @@ static func _draw_icon(id: String) -> Texture2D:
 			c.line(2, 10, 6, 14, Color(0.85, 0.7, 0.25), 2)
 			c.rect(1, 14, 2, 2, Color(0.45, 0.28, 0.16))
 			c.px(14, 2, Color(1, 1, 1))
+		"blink", "phantom":   # shadow step: a figure with violet afterimages
+			for k in 3:
+				var col := Color(0.65, 0.4, 1.0, 0.3 + k * 0.3)
+				c.ball(3 + k * 4, 6, 2.2, 2.2, col)
+				c.rect(1 + k * 4, 8, 5, 6, col)
+			c.ball(12, 5, 2.6, 2.6, Color(0.85, 0.75, 1.0))
+			c.rect(10, 8, 5, 7, Color(0.85, 0.75, 1.0))
+			c.px(12, 5, Color(0.55, 0.95, 1.0))
 		"storm":    # forked lightning
 			var b := Color(0.55, 0.85, 1.0)
 			c.line(11, 0, 6, 7, b, 2)

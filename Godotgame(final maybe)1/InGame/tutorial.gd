@@ -12,6 +12,7 @@ const STEPS := [
 	["SPACE", "DASH THROUGH ENEMIES AND BULLETS", ["dash"]],
 	["Q", "FIRE RING - BURNS ENEMIES AND BULLETS", ["fireSkill"]],
 	["E", "CHAIN LIGHTNING - STUNS A GROUP", ["ability_e"]],
+	["F", "SHADOW BLINK - TELEPORT THROUGH ENEMIES", ["ability_f"]],
 	["R", "RADIANT BURST - YOUR ULTIMATE", ["ability_r"]],
 ]
 

@@ -50,7 +50,6 @@ var _pending_spawns := 0
 var _wave_running := false
 var _hud: WaveHud
 
-@onready var _music: AudioStreamPlayer = get_node_or_null("Music")
 @onready var map: DungeonMap = $DungeonMap
 
 func _enter_tree():
@@ -68,8 +67,7 @@ func _enter_tree():
 func _ready():
 	if level > 1:
 		_restore_player.call_deferred()
-		if _music:
-			_music.pitch_scale = 0.88
+	Jukebox.play("dungeon" if level == 1 else "crypt", 1.5)
 	add_child(PauseMenu.new())
 	if level == 1 and not GameStats.tutorial_done:
 		add_child(Tutorial.new())
@@ -89,8 +87,11 @@ func _start_wave(number: int) -> void:
 	if number == 1:
 		title = "LEVEL %d\n%s" % [level, "THE DUNGEON" if level == 1 else "THE CRYPT"]
 	_hud.show_banner(title, is_boss_wave, 1.8 if number == 1 else 1.2)
-	if is_boss_wave and _music:
-		_music.pitch_scale = 1.08 if level == 1 else 0.95
+	if is_boss_wave:
+		Jukebox.play("boss", 0.6)
+		Sfx.play(self, "boss_roar", 0.0, 1.0 if level == 1 else 0.8, 0.0)
+	else:
+		Sfx.play(self, "wave_start", -4.0, 1.0, 0.0)
 
 	var queue := []
 	for entry in WAVES[number - 1]:
@@ -188,6 +189,7 @@ func _check_wave_cleared() -> void:
 		return
 	Fx.slow_motion(get_tree(), 0.35, 0.45)
 	_hud.show_banner("WAVE CLEARED", false, 1.5)
+	Sfx.play(self, "wave_clear", -3.0, 1.0, 0.0)
 	get_tree().create_timer(1.6, false).timeout.connect(_offer_upgrade)
 
 ## Between waves: pick 1 of 3 upgrades, then the next wave starts.
@@ -203,6 +205,7 @@ func _offer_upgrade() -> void:
 	menu.picked.connect(func(id: String):
 		if is_instance_valid(player):
 			player.apply_upgrade(id)
+			Sfx.play(self, "upgrade", -4.0, 1.0, 0.0)
 		get_tree().create_timer(wave_break - 1.0, false).timeout.connect(_start_wave.bind(current_wave + 1)))
 	add_child(menu)
 
@@ -238,12 +241,15 @@ func _open_exit() -> void:
 			enemy.die()
 	var last := level >= LAST_LEVEL
 	_hud.show_banner("VICTORY!" if last else "GUARDIAN DEFEATED!", last, 1.6)
+	Jukebox.stop(2.0)
+	Sfx.play(self, "win_sting", -3.0, 1.0, 0.0)
 	get_tree().create_timer(2.0, false).timeout.connect(func():
 		if not is_inside_tree():
 			return
 		map.open_gate()
 		Fx.shake(get_tree(), 0.5)
-		Fx.play_sound(self, Fx.synth("clang"), 0.5, -2.0)
+		Sfx.play(self, "gate_open", 0.0, 1.0, 0.0)
+		Jukebox.play("ending" if level >= LAST_LEVEL else "story", 3.0)
 		_hud.show_banner("THE GATE OPENS...", false, 1.6)
 		get_tree().create_timer(1.8, false).timeout.connect(func():
 			if is_inside_tree():
@@ -300,6 +306,7 @@ func _teleport(player: Node2D) -> void:
 	var last := level >= LAST_LEVEL
 	if last:
 		_record_result(CLEAR_SCENE)
+		GameStats.ending = "win"
 	else:
 		GameStats.carry = {
 			"hp": player.currentHealth,
@@ -371,6 +378,14 @@ func end_game(scene_path: String, delay: float = 0.0, freeze: bool = false) -> v
 	game_ended = true
 	_record_result(scene_path)
 	get_tree().call_group("player", "on_round_ended")
+	# Every ending (win, death, time-out) is told by the ending story first.
+	GameStats.ending = "win"
+	if scene_path.contains("game_over"):
+		GameStats.ending = "died"
+		scene_path = CLEAR_SCENE
+	elif scene_path.contains("time_out"):
+		GameStats.ending = "timeout"
+		scene_path = CLEAR_SCENE
 	if freeze:
 		get_tree().paused = true
 	if delay > 0.0:

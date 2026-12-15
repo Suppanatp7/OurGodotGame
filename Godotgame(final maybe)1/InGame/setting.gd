@@ -14,6 +14,7 @@ const CONTROLS := [
 	[["SPACE", "SHIFT"], "DASH"],
 	[["Q"], "FIRE RING"],
 	[["E"], "LIGHTNING"],
+	[["F"], "SHADOW BLINK"],
 	[["R"], "RADIANT BURST"],
 	[["ESC"], "PAUSE"],
 ]
